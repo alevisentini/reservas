@@ -92,6 +92,13 @@ Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáti
 4. Pago: pantalla de alias, subida de comprobante, bandeja del admin, aprobar/rechazar con control de cupo.
 5. Lista de asistentes, exportación, botón de WhatsApp, pulido y despliegue.
 
+## 9 bis. Decisiones tomadas (fase 2)
+
+- **Cupo menor que los confirmados:** no se puede bajar el cupo de una salida por debajo de los participantes ya confirmados. Se bloquea con un aviso.
+- **Tarifas con reservas:** una tarifa que ya eligió algún participante no se puede borrar. Su precio sí se puede cambiar, con un aviso de que no recalcula el monto de las reservas existentes.
+- **Cancelar una salida con reservas:** solo cambia el estado de la salida y la saca de la cartelera. Cada reserva la gestiona el admin a mano (fase 4). Las devoluciones se hacen fuera de la app.
+- **Borrar:** solo se pueden borrar propuestas y salidas en borrador y sin reservas. El resto se cancela.
+
 ## 10. Decisiones pendientes (para el Chimi)
 
 - [ ] Texto de la política de cancelación que se muestra al reservar.
