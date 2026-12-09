@@ -30,6 +30,8 @@ export const metadata: Metadata = {
   title: "CHIMITUR",
   description: "Guiadas y salidas por Santa Fe con el Chimi Santafesino. Reservá tu lugar online.",
   icons: { icon: "/icon.svg" },
+  // Sitio en desarrollo: que los buscadores no lo indexen. Quitar en el lanzamiento (fase 5).
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {
