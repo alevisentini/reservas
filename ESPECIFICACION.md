@@ -1,0 +1,97 @@
+# CHIMITUR: Especificación del MVP
+
+App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas por Santa Fe y alrededores, y la gente reserve su lugar pagando por transferencia.
+
+## 1. Usuarios
+
+- **Visitante / cliente:** ve las salidas, reserva, sube comprobante. No necesita cuenta.
+- **Administrador:** solo el Chimi. Un único usuario con login.
+
+## 2. Conceptos
+
+- **Propuesta:** el "formato" de una salida (ej. "Una noche en el cementerio"). Tiene título, descripción, fotos, punto de encuentro, qué incluye, qué llevar.
+- **Salida:** una fecha concreta de una propuesta. Tiene fecha y hora, cupo (aforo) y estado.
+  - Eventos de única vez: una propuesta con una sola salida.
+  - Eventos recurrentes: una propuesta con varias salidas. El admin puede **duplicar una salida a otra fecha** o generar varias de una vez (ej. "todos los sábados del mes").
+- **Tarifa:** cada salida tiene una o más tarifas (ej. Adulto $7.000, Menor $4.500, Con degustación $9.000). Se pagan por participante.
+  - **Salidas gratuitas:** una salida puede tener tarifa $0. No hay pago ni comprobante, pero la reserva queda pendiente y el admin igual aprueba cada inscripción (aplica la misma regla de cupo).
+- **Reserva:** un pedido de lugares de una persona de contacto para una salida.
+- **Participante:** cada persona que asiste, dentro de una reserva.
+
+## 3. Datos
+
+**Propuesta:** título, descripción corta y larga, fotos (una de portada y galería), punto de encuentro, qué incluye, observaciones.
+
+**Salida:** propuesta, fecha y hora, cupo total, estado (borrador, publicada, cerrada, cancelada), tarifas.
+
+**Reserva:** salida, nombre y apellido del contacto, teléfono/WhatsApp, email (opcional), estado, comprobante (archivo), monto total, fecha de creación, notas internas del admin.
+
+**Participante:** reserva, nombre y apellido, DNI, tarifa elegida, fecha de nacimiento o marca "es menor de 18", aclaraciones (restricciones alimentarias, movilidad, etc.).
+
+**Menores:** si un participante es menor, la reserva **debe** incluir el DNI de un adulto responsable (otro participante de la misma reserva o un campo aparte). Un DNI no permite saber la edad, por eso se pide fecha de nacimiento por participante. 
+
+## 4. Estados de la reserva
+
+1. **Pendiente:** la persona completó el formulario. Todavía no subió comprobante, o lo subió y el admin no lo revisó.
+2. **Confirmada:** el admin verificó la transferencia y aprobó. **Recién acá se ocupan los lugares.**
+3. **Rechazada:** el comprobante no es válido (el admin escribe el motivo).
+4. **Cancelada:** cancelada manualmente por el admin (las devoluciones se gestionan fuera de la app).
+
+## 5. Regla de cupo
+
+Según lo definido: **el lugar queda reservado cuando se confirma la transferencia**, no antes. Esto implica:
+
+- Las reservas pendientes **no descuentan** cupo.
+- El cupo disponible = cupo total − participantes de reservas **confirmadas**.
+- Al aprobar, el sistema revisa el cupo de forma atómica en la base de datos. Si no alcanza, **bloquea la aprobación** y avisa al admin ("faltan X lugares"), para que decida qué hacer (devolver el dinero, ofrecer otra fecha).
+- Cuando una salida se llena con reservas confirmadas, se muestra "Cupo completo" y se cierra la reserva nueva.
+- Dos aprobaciones simultáneas no pueden superar el cupo (se resuelve en la base de datos, con test).
+
+**Riesgo a conocer:** como el pendiente no retiene lugar, varias personas pueden transferir por el último cupo y alguien quedará pagado sin lugar. Para minimizarlo:
+- Aclarar en el formulario: *"Tu lugar queda confirmado cuando verifiquemos tu transferencia."*
+- Mostrar el cupo restante solo en base a confirmadas.
+- Mostrar al admin las reservas pendientes ordenadas por llegada del comprobante.
+
+## 5 bis. Pantallas
+
+**Públicas**
+1. Home: portada de marca + lista de próximas salidas (tarjetas).
+2. Detalle de la salida: fotos, descripción, punto de encuentro, tarifas, cupo restante, botón "Reservar".
+3. Formulario de reserva: contacto, participantes (uno por tarifa elegida), aclaraciones, aviso de privacidad.
+4. Pago: resumen, monto total, alias y titular, botón para copiar alias, carga del comprobante (imagen o PDF).
+5. Confirmación: "Recibimos tu comprobante, te confirmamos por WhatsApp", más botón que abre WhatsApp con mensaje armado.
+
+**Admin (con login)**
+1. Lista de salidas: crear, editar, duplicar, cerrar, cancelar.
+2. Editor de propuesta y salida (con fotos y tarifas).
+3. Bandeja de reservas por revisar: comprobante junto a los datos, botones Aprobar / Rechazar.
+4. Detalle de una salida: lista de participantes confirmados con DNI y aclaraciones, exportable (CSV o impresión) para el día de la salida.
+
+## 6. Comprobante
+
+- Para el MVP la verificación es **manual**: el admin ve la imagen y aprueba.
+- Archivos: imagen o PDF, tamaño máximo, almacenados en un bucket **privado**.
+- Mejora futura (no MVP): implementacion del checkout de Mercado Pago.
+
+## 7. Privacidad y datos personales
+
+- DNI, restricciones alimentarias y comprobantes son datos sensibles: solo los ve el admin.
+- Nunca se muestran en páginas públicas ni en listados accesibles sin login.
+- Aviso de privacidad y finalidad en el formulario (Ley 25.326).
+- Definir cuánto tiempo se conservan los datos y cómo se borran.
+
+## 8. Fuera del MVP
+
+Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáticos por WhatsApp, reportes, multi-administrador.
+
+## 9. Fases de desarrollo
+
+1. Proyecto base, marca CHIMITUR, base de datos, login del admin.
+2. Admin: propuestas, salidas, tarifas, fotos, duplicar salida.
+3. Público: home, detalle, formulario de reserva con participantes y menores.
+4. Pago: pantalla de alias, subida de comprobante, bandeja del admin, aprobar/rechazar con control de cupo.
+5. Lista de asistentes, exportación, botón de WhatsApp, pulido y despliegue.
+
+## 10. Decisiones pendientes (para el Chimi)
+
+- [ ] Texto de la política de cancelación que se muestra al reservar.
