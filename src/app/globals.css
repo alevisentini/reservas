@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+/* Marca CHIMITUR: valores tomados de docs/maqueta.html. Un solo look, claro, a propósito. */
+@theme {
+  --color-rojo: #c8281c;
+  --color-rojo-osc: #a31f15;
+  --color-celeste: #7baadf;
+  --color-oro: #ffc72c;
+  --color-azul: #1a1f7a;
+  --color-crema: #fcefdd;
+  --color-papel: #fff8ee;
+  --color-tinta: #1b1a33;
+  --color-gris: #5e5c73;
+  --color-linea: #e6d9c6;
+  --color-ok: #1f7a4c;
+
+  --font-display: var(--font-bungee-inline), "Bungee", "Arial Black", Impact, sans-serif;
+  --font-titulo: var(--font-bungee), "Arial Black", Impact, sans-serif;
+  --font-mano: var(--font-caveat-brush), "Comic Sans MS", cursive;
+  --font-body: var(--font-rubik), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Sombra azul escalonada de los títulos grandes y de las tarjetas */
+  --text-shadow-escalonada:
+    -1px 1px 0 var(--color-azul), -2px 2px 0 var(--color-azul), -3px 3px 0 var(--color-azul),
+    -4px 4px 0 var(--color-azul), -5px 5px 0 var(--color-azul);
+  --shadow-cartel: -6px 6px 0 var(--color-azul);
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-papel);
+  color: var(--color-tinta);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  font-weight: 400;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-oro);
+  outline-offset: 2px;
+}
