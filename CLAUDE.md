@@ -12,10 +12,16 @@ La especificación funcional está en `ESPECIFICACION.md`: leerla antes de cualq
 
 ## Comandos
 
-(Completar cuando exista el proyecto)
+Proyecto en `C:\laragon\www\reservas` (disco local; no trabajar en la unidad de red U:, `node_modules` ahí es inutilizable).
+
+- Base local (Docker Desktop abierto): `npm run db:start` / `npm run db:stop`. `npx supabase status` muestra URL y claves.
+- Aplicar migraciones desde cero: `npm run db:reset`
+- Crear el admin: completar `.env.local` (ver `.env.example`) y `npm run create-admin`
 - Desarrollo: `npm run dev`
-- Tests: `npm test`
+- Tests: `npm test` (los de base corren solo contra Supabase local)
 - Lint y tipos: `npm run lint` y `npm run typecheck`
+
+Next.js 16: el middleware se llama **proxy** (`src/proxy.ts`). Ante dudas de API, leer `node_modules/next/dist/docs/` (ver `AGENTS.md`).
 
 ## Forma de trabajo
 
