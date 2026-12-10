@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -7,6 +8,9 @@ import { createClient } from "@/lib/supabase/server";
  * y pregunta a la base si está en la tabla admins. Si no, redirige al login.
  */
 export async function requireAdmin() {
+  // Todo lo del admin se resuelve en cada pedido, nunca en un prerender: Supabase lee el reloj
+  // al validar la sesión (y las listas usan la hora actual). Ver docs de Next: io().
+  await io();
   const supabase = await createClient();
   const {
     data: { user },

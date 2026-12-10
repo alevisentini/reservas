@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
-import { requireAdmin } from "@/lib/auth";
 import { signOut } from "./actions";
+import { OutingsList } from "./OutingsList";
 
 export const metadata: Metadata = {
   title: "Panel · CHIMITUR",
   robots: { index: false, follow: false },
 };
 
-// Panel provisorio (fase 1). Propuestas, salidas y tarifas llegan en la fase 2.
 // La sesión se valida dentro de <Suspense> (Cache Components). Fuera solo queda la banda, sin datos.
 export default function AdminPage() {
   return (
@@ -26,22 +25,12 @@ export default function AdminPage() {
           </form>
         }
       />
-      <main className="mx-auto w-full max-w-[780px] px-4 py-8">
-        <h1 className="font-titulo text-2xl text-azul">¡Hola, Chimi!</h1>
-        <Suspense fallback={<p className="mt-2 text-gris">Cargando…</p>}>
-          <AdminWelcome />
+      <main className="mx-auto w-full max-w-[780px] px-4 py-6">
+        <h1 className="mb-4 font-titulo text-2xl text-azul">Salidas</h1>
+        <Suspense fallback={<p className="text-gris">Cargando salidas…</p>}>
+          <OutingsList />
         </Suspense>
       </main>
     </>
-  );
-}
-
-async function AdminWelcome() {
-  const { user } = await requireAdmin();
-  return (
-    <p className="mt-2 text-gris">
-      Entraste como <span className="font-medium text-tinta">{user.email}</span>. Acá vas a cargar
-      propuestas, salidas y revisar reservas.
-    </p>
   );
 }
