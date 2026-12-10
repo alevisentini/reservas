@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { canTransition, statusActions, type OutingStatus } from "../../src/lib/outings";
-import { formatOutingDate } from "../../src/lib/format";
+import { formatOutingDate, formatPrice } from "../../src/lib/format";
+
+describe("formato de precio", () => {
+  it("usa pesos con punto de miles", () => {
+    expect(formatPrice(4500)).toBe("$4.500");
+    expect(formatPrice(125000)).toBe("$125.000");
+    expect(formatPrice(900)).toBe("$900");
+  });
+
+  it("un precio de $0 se muestra como Gratuita", () => {
+    expect(formatPrice(0)).toBe("Gratuita");
+  });
+});
 
 const targets = (status: OutingStatus, { isPast = false, hasFares = true } = {}) =>
   statusActions(status, isPast, hasFares).map((a) => a.to);

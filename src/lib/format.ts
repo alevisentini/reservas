@@ -12,6 +12,14 @@ const outingDateParts = new Intl.DateTimeFormat("es-AR", {
   hourCycle: "h23",
 });
 
+const pesos = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
+
+/** "$4.500". Un precio de $0 nunca se muestra como "$0": se muestra "Gratuita". */
+export function formatPrice(pesosAmount: number): string {
+  if (pesosAmount === 0) return "Gratuita";
+  return `$${pesos.format(pesosAmount)}`;
+}
+
 /** "sáb 20/3 · 21:00" */
 export function formatOutingDate(iso: string): string {
   const parts = Object.fromEntries(

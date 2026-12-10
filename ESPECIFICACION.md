@@ -101,6 +101,8 @@ Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáti
 - **Cancelada es final:** una salida cancelada no se reactiva. Para reprogramarla, se duplica.
 - **Salidas pasadas:** no se pueden publicar ni reabrir; solo cancelar.
 - **Publicar exige tarifas:** una salida sin tarifas no se puede publicar.
+- **Tarifas mixtas (pago o no):** se decide por el total de la reserva. Total $0: sin pago ni comprobante, queda pendiente y el admin la aprueba (como una salida gratuita). Total mayor a $0: pago por transferencia y comprobante.
+- **Precio $0 en pantalla:** nunca se muestra "$0"; se muestra la leyenda "Gratuita".
 
 ## 10. Decisiones pendientes (para el Chimi)
 
