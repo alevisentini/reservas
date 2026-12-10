@@ -31,7 +31,7 @@ export async function OutingsList() {
         <strong className="mb-1 block font-titulo text-lg font-normal text-azul">
           Todavía no hay salidas
         </strong>
-        Las vas a crear a partir de una propuesta.
+        Se crean desde una propuesta, en la solapa Propuestas.
       </div>
     );
   }
@@ -101,6 +101,12 @@ function OutingItem({ outing: o }: { outing: AdminOuting }) {
             </span>
           ) : null}
         </div>
+        <Link
+          href={`/admin/salidas/${o.id}`}
+          className="mt-2 inline-flex min-h-11 items-center rounded-[10px] border-2 border-azul bg-white px-3.5 font-titulo text-[13px] tracking-wide text-azul shadow-[-3px_3px_0_var(--color-azul)]"
+        >
+          Editar
+        </Link>
         <OutingStatusActions
           outingId={o.id}
           actions={statusActions(o.status, o.isPast, o.fareCount > 0)}

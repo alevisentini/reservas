@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
+import { formatOutingDate } from "@/lib/format";
+import { OUTING_STATUS_LABEL, type OutingStatus } from "@/lib/outings";
 import { PROPOSAL_FIELDS, type ProposalInput } from "@/lib/proposals";
 import { AdminShell } from "../../AdminShell";
+import { NotFoundNote } from "../../NotFoundNote";
 import { PhotoManager, type ManagedPhoto } from "../PhotoManager";
 import { DeleteProposal, ProposalForm } from "../ProposalForm";
 
@@ -31,19 +33,22 @@ export default function EditProposalPage({ params }: PageProps<"/admin/propuesta
 type Row = ProposalInput & {
   id: string;
   cover_photo_path: string | null;
-  outings: { count: number }[];
+  outings: { id: string; starts_at: string; status: OutingStatus; capacity: number }[];
   proposal_photos: { id: string; path: string; position: number; created_at: string }[];
 };
 
 async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas/[id]">["params"] }) {
   const { id } = await params;
-  if (!UUID_RE.test(id)) notFound();
-
   const { supabase } = await requireAdmin();
+  const notFound = (
+    <NotFoundNote what="la propuesta" backHref="/admin/propuestas" backLabel="Ir a propuestas" />
+  );
+  if (!UUID_RE.test(id)) return notFound;
+
   const { data, error } = await supabase
     .from("proposals")
     .select(
-      `id, ${PROPOSAL_FIELDS.join(", ")}, cover_photo_path, outings(count), proposal_photos(id, path, position, created_at)`,
+      `id, ${PROPOSAL_FIELDS.join(", ")}, cover_photo_path, outings(id, starts_at, status, capacity), proposal_photos(id, path, position, created_at)`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -54,13 +59,14 @@ async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas
       </p>
     );
   }
-  if (!data) notFound();
+  if (!data) return notFound;
 
   const row = data as unknown as Row;
   const initial = Object.fromEntries(
     PROPOSAL_FIELDS.map((f) => [f, row[f] ?? ""]),
   ) as ProposalInput;
-  const outingCount = row.outings[0]?.count ?? 0;
+  const outings = [...row.outings].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const outingCount = outings.length;
   const photos: ManagedPhoto[] = [...row.proposal_photos]
     .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
     .map((p) => ({
@@ -72,6 +78,39 @@ async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas
   return (
     <>
       <h1 className="mb-4 font-titulo text-2xl text-azul">{row.title}</h1>
+
+      <section className="mb-8">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-titulo text-lg text-azul">Salidas</h2>
+          <Link
+            href={`/admin/salidas/nueva?propuesta=${row.id}`}
+            className="flex min-h-11 items-center rounded-xl border-[2.5px] border-azul bg-rojo px-4 font-titulo text-[14px] tracking-wide text-crema shadow-[-4px_4px_0_var(--color-azul)]"
+          >
+            + Nueva salida
+          </Link>
+        </div>
+        {outings.length ? (
+          <ul className="grid gap-2">
+            {outings.map((o) => (
+              <li key={o.id}>
+                <Link
+                  href={`/admin/salidas/${o.id}`}
+                  className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] border-2 border-linea bg-white px-3 py-2 hover:border-celeste"
+                >
+                  <span className="font-semibold text-azul">{formatOutingDate(o.starts_at)}</span>
+                  <span className="text-[14px] text-gris">
+                    {OUTING_STATUS_LABEL[o.status]} · cupo {o.capacity}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[15px] text-gris">
+            Todavía no tiene salidas. Creá la primera con fecha, cupo y tarifas.
+          </p>
+        )}
+      </section>
 
       <section className="mb-8">
         <h2 className="mb-2 font-titulo text-lg text-azul">Fotos</h2>

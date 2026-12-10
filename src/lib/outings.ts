@@ -43,6 +43,11 @@ export function canTransition(
   return statusActions(from, isPast, hasFares).some((a) => a.to === to);
 }
 
+/** ¿La salida ya empezó? Usar en el servidor después de requireAdmin (que ya llamó a io()). */
+export function hasStarted(startsAt: string, now: number = Date.now()): boolean {
+  return new Date(startsAt).getTime() < now;
+}
+
 export function isOutingStatus(value: unknown): value is OutingStatus {
   return typeof value === "string" && (OUTING_STATUSES as readonly string[]).includes(value);
 }
