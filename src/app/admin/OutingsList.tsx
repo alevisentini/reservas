@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { formatOutingDate } from "@/lib/format";
 import { OUTING_STATUS_LABEL, statusActions, type OutingStatus } from "@/lib/outings";
@@ -80,7 +81,12 @@ function OutingItem({ outing: o }: { outing: AdminOuting }) {
         />
       </div>
       <div className="min-w-0">
-        <b className="block truncate font-semibold text-azul">{o.title}</b>
+        <Link
+          href={`/admin/propuestas/${o.proposalId}`}
+          className="block truncate font-semibold text-azul underline-offset-2 hover:underline"
+        >
+          {o.title}
+        </Link>
         <span className="block text-[15px] text-tinta">{date}</span>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[14px]">
           <span className={`rounded-full px-2.5 py-0.5 font-semibold ${PILL[o.status]}`}>

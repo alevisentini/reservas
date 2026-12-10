@@ -7,6 +7,7 @@ export type AdminOuting = {
   startsAt: string;
   capacity: number;
   status: OutingStatus;
+  proposalId: string;
   title: string;
   coverUrl: string | null;
   fareCount: number;
@@ -16,6 +17,7 @@ export type AdminOuting = {
 
 type OutingRow = {
   id: string;
+  proposal_id: string;
   starts_at: string;
   capacity: number;
   status: OutingStatus;
@@ -36,7 +38,7 @@ export async function loadAdminOutings(
     supabase
       .from("outings")
       .select(
-        "id, starts_at, capacity, status, proposal:proposals(title, cover_photo_path), fares(count)",
+        "id, proposal_id, starts_at, capacity, status, proposal:proposals(title, cover_photo_path), fares(count)",
       )
       .order("starts_at", { ascending: true }),
     supabase.from("bookings").select("outing_id, participants(count)").eq("status", "confirmed"),
@@ -57,6 +59,7 @@ export async function loadAdminOutings(
       startsAt: o.starts_at,
       capacity: o.capacity,
       status: o.status,
+      proposalId: o.proposal_id,
       title: o.proposal?.title ?? "Propuesta sin título",
       coverUrl: cover ? supabase.storage.from("photos").getPublicUrl(cover).data.publicUrl : null,
       fareCount: o.fares[0]?.count ?? 0,
