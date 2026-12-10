@@ -109,6 +109,21 @@ Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáti
 - **Formato de precio:** pesos enteros. El punto solo vale como separador de miles (`7.000`); "4.5" o "4500,50" se rechazan.
 - **Duplicar:** las copias nacen en borrador, con el mismo cupo y tarifas, hasta 60 por vez. Si una fecha coincide con otra salida de la misma propuesta, se avisa sin bloquear.
 
+## 9 ter. Decisiones tomadas (fase 3)
+
+- **Cartelera:** una tarjeta por propuesta (no por salida), con su próxima fecha y "+N fechas más" si tiene otras. La fecha se elige en el detalle de la propuesta. Solo aparecen propuestas con alguna salida publicada o cerrada a futuro.
+- **Precio en la tarjeta:** "desde $X", con el menor precio pago entre sus próximas salidas. Si todas las tarifas son $0, "Gratuita". Las tarifas completas se ven en el detalle.
+- **Cupo completo:** una salida sin lugares libres (por confirmadas) muestra "Cupo completo" y no acepta reservas. Una salida cerrada por el admin con lugares libres muestra "Inscripción cerrada" y tampoco acepta reservas. Si ninguna fecha de una propuesta acepta reservas, la tarjeta lo indica.
+- **Hasta cuándo se reserva:** hasta la hora de inicio de la salida.
+- **Tamaño de una reserva:** de 1 a 20 participantes, y nunca más que los lugares libres de esa salida al momento de reservar. Como las pendientes no retienen lugar, eso no garantiza el cupo: lo garantiza la aprobación (sección 5).
+- **Menores:** la edad se calcula **al día de la salida**. Es menor quien no cumplió 18 años ese día. Si hay al menos un menor, la reserva exige un adulto responsable: se elige uno de los participantes que sea mayor ese día, o se carga un DNI aparte. Se valida en el servidor y en la base.
+- **DNI:** obligatorio para todos los participantes, también para los menores. Solo números, 7 u 8 dígitos (se aceptan puntos al escribirlo).
+- **Teléfono:** se acepta con espacios, guiones, paréntesis o `+54`; se guardan solo los números (8 a 15).
+- **Total de la reserva:** lo calcula la base con los precios vigentes de las tarifas; nunca se toma del navegador.
+- **Lanzamiento por etapas:** la fase 3 se publica sin esperar a la fase 4. Mientras no exista el pago, las reservas quedan **cerradas en la base** (interruptor en la configuración) y el botón "Reservar" no se muestra. Se abren cuando esté la fase 4.
+- **Aviso de privacidad:** lo redacta el desarrollo según la Ley 25.326 y lo revisan el Chimi y el responsable del proyecto antes de abrir las reservas.
+- **Política de cancelación:** no se muestra hasta tener el texto (sección 10).
+
 ## 10. Decisiones pendientes (para el Chimi)
 
 - [ ] Texto de la política de cancelación que se muestra al reservar.
