@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
 import { formatOutingDate } from "@/lib/format";
 import { OUTING_STATUS_LABEL, type OutingStatus } from "@/lib/outings";
@@ -28,6 +29,7 @@ export default function EditProposalPage({
       </Link>
       <Suspense fallback={<p className="text-gris">Cargando propuesta…</p>}>
         <ProposalEditor params={params} searchParams={searchParams} />
+        <HydrationMark />
       </Suspense>
     </AdminShell>
   );

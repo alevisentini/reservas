@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
 import { formatOutingDate, formatPrice } from "@/lib/format";
 import { argentinaNow } from "@/lib/outing-dates";
@@ -32,6 +33,7 @@ export default function EditOutingPage({ params }: PageProps<"/admin/salidas/[id
     <AdminShell active="outings">
       <Suspense fallback={<p className="text-gris">Cargando salida…</p>}>
         <OutingEditor params={params} />
+        <HydrationMark />
       </Suspense>
     </AdminShell>
   );

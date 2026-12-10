@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open, settled } from "../support/nav";
+import { open } from "../support/nav";
 import { futureDate, seedProposal, uniqueTitle } from "../support/seed";
 
 // A4. Crear una salida con tarifas (docs/flujos.md).
@@ -7,8 +7,7 @@ test("A4 · crear una salida con una tarifa paga y una gratuita", async ({ page 
   const id = await seedProposal(uniqueTitle("Salida nueva"));
   await open(page, `/admin/propuestas/${id}`);
   await page.getByRole("link", { name: "+ Nueva salida" }).click();
-  await page.waitForURL(/\/admin\/salidas\/nueva\?propuesta=/);
-  await settled(page);
+  await expect(page).toHaveURL(/\/admin\/salidas\/nueva\?propuesta=/);
 
   await page.getByLabel("Fecha").fill(futureDate(30));
   await page.getByLabel("Hora").fill("21:00");

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open, settled } from "../support/nav";
+import { open } from "../support/nav";
 import { uniqueTitle } from "../support/seed";
 
 // A2. Crear y editar una propuesta (docs/flujos.md).
@@ -8,8 +8,7 @@ test("A2 · crear una propuesta, verla en la lista y editarla", async ({ page })
 
   await open(page, "/admin/propuestas");
   await page.getByRole("link", { name: "+ Nueva propuesta" }).click();
-  await page.waitForURL(/\/admin\/propuestas\/nueva$/);
-  await settled(page);
+  await expect(page).toHaveURL(/\/admin\/propuestas\/nueva$/);
   await page.getByLabel("Título").fill(title);
   await page.getByLabel("Descripción corta").fill("Recorrida nocturna con linternas.");
   await page.getByLabel("Punto de encuentro").fill("Portón principal");
@@ -23,8 +22,7 @@ test("A2 · crear una propuesta, verla en la lista y editarla", async ({ page })
   await expect(item).toContainText("Sin salidas");
 
   await item.click();
-  await page.waitForURL(/\/admin\/propuestas\/[0-9a-f-]{36}$/);
-  await settled(page);
+  await expect(page).toHaveURL(/\/admin\/propuestas\/[0-9a-f-]{36}$/);
   const edited = `${title} (editada)`;
   await page.getByLabel("Título").fill(edited);
   await page.getByRole("button", { name: "Guardar cambios" }).click();

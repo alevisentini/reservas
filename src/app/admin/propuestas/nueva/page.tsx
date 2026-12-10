@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
 import { PROPOSAL_FIELDS, type ProposalInput } from "@/lib/proposals";
 import { AdminShell } from "../../AdminShell";
@@ -22,6 +23,7 @@ export default function NewProposalPage() {
       <h1 className="mb-4 font-titulo text-2xl text-azul">Nueva propuesta</h1>
       <Suspense fallback={<p className="text-gris">Cargando…</p>}>
         <AdminOnlyForm />
+        <HydrationMark />
       </Suspense>
     </AdminShell>
   );
