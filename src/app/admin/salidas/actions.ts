@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { requireAdmin } from "@/lib/auth";
+import { parseDuplicateDates } from "@/lib/outing-dates";
 import { parseOutingForm, type OutingErrors } from "@/lib/outing-form";
 import { loadFareRows, type FareRow } from "./fare-rows";
 
@@ -69,6 +70,48 @@ export async function saveOuting(
 
   refresh();
   return { errors: {}, error: null, saved: true, fares: await loadFareRows(supabase, outingId) };
+}
+
+export type DuplicateOutingState = { error: string | null };
+
+/**
+ * Copia la salida (cupo y tarifas) a una o varias fechas, todas en borrador.
+ * La función de la base hace todo en una transacción: se crean todas o ninguna.
+ */
+export async function duplicateOuting(
+  _prev: DuplicateOutingState,
+  formData: FormData,
+): Promise<DuplicateOutingState> {
+  const { supabase } = await requireAdmin();
+  const id = formData.get("outingId");
+  if (typeof id !== "string" || !UUID_RE.test(id)) return { error: INVALID };
+
+  const parsed = parseDuplicateDates({
+    dates: formData.get("dates"),
+    time: formData.get("time"),
+    now: Date.now(),
+  });
+  if (!parsed.ok) return { error: parsed.error };
+
+  const { data: outing, error: readError } = await supabase
+    .from("outings")
+    .select("proposal_id")
+    .eq("id", id)
+    .maybeSingle<{ proposal_id: string }>();
+  if (readError) return { error: "No pudimos leer la salida. Probá de nuevo." };
+  if (!outing) return { error: "La salida ya no existe." };
+
+  const { error } = await supabase.rpc("duplicate_outing", {
+    p_outing_id: id,
+    p_starts_at: parsed.startsAt,
+  });
+  if (error) {
+    // 22023: validación de la función (fechas); el mensaje está pensado para mostrarse.
+    const shown = error.code === "22023" || error.code === "P0002";
+    return { error: shown ? error.message : "No pudimos crear las salidas. Probá de nuevo." };
+  }
+
+  redirect(`/admin/propuestas/${outing.proposal_id}?copias=${parsed.startsAt.length}`);
 }
 
 /** Borra una salida solo si está en borrador y no tiene reservas (la base impide borrar con reservas). */

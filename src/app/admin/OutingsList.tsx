@@ -12,6 +12,9 @@ const PILL: Record<OutingStatus, string> = {
   cancelled: "bg-[#FBE0DC] text-rojo-osc",
 };
 
+const linkBtn =
+  "inline-flex min-h-11 items-center rounded-[10px] border-2 border-azul bg-white px-3.5 font-titulo text-[13px] tracking-wide text-azul shadow-[-3px_3px_0_var(--color-azul)]";
+
 export async function OutingsList() {
   const { supabase } = await requireAdmin();
   const outings = await loadAdminOutings(supabase);
@@ -101,12 +104,18 @@ function OutingItem({ outing: o }: { outing: AdminOuting }) {
             </span>
           ) : null}
         </div>
-        <Link
-          href={`/admin/salidas/${o.id}`}
-          className="mt-2 inline-flex min-h-11 items-center rounded-[10px] border-2 border-azul bg-white px-3.5 font-titulo text-[13px] tracking-wide text-azul shadow-[-3px_3px_0_var(--color-azul)]"
-        >
-          Editar
-        </Link>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Link href={`/admin/salidas/${o.id}`} className={linkBtn}>
+            Editar
+          </Link>
+          <Link
+            href={`/admin/salidas/${o.id}#duplicar`}
+            className={linkBtn}
+            aria-label={`Duplicar ${o.title} (${date})`}
+          >
+            Duplicar
+          </Link>
+        </div>
         <OutingStatusActions
           outingId={o.id}
           actions={statusActions(o.status, o.isPast, o.fareCount > 0)}

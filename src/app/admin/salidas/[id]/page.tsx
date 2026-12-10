@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import { formatOutingDate } from "@/lib/format";
+import { argentinaNow } from "@/lib/outing-dates";
 import { toArgentinaFields } from "@/lib/outing-form";
 import { hasStarted, OUTING_STATUS_LABEL, statusActions, type OutingStatus } from "@/lib/outings";
 import { AdminShell } from "../../AdminShell";
 import { NotFoundNote } from "../../NotFoundNote";
 import { OutingStatusActions } from "../../OutingStatusActions";
+import { DuplicateOuting } from "../DuplicateOuting";
 import { loadFareRows } from "../fare-rows";
 import { DeleteOuting, OutingForm } from "../OutingForm";
 
@@ -84,6 +86,15 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
   const fields = toArgentinaFields(o.starts_at);
   const bookingCount = o.bookings[0]?.count ?? 0;
 
+  // Salidas vigentes de la misma propuesta, para avisar si una copia cae el mismo día y hora.
+  const { data: siblings } = await supabase
+    .from("outings")
+    .select("starts_at")
+    .eq("proposal_id", o.proposal_id)
+    .neq("status", "cancelled");
+  const taken = (siblings ?? []).map((s) => new Date(s.starts_at as string).getTime());
+  const { now, today } = argentinaNow();
+
   return (
     <>
       <Link
@@ -118,6 +129,18 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
         initial={{ ...fields, capacity: String(o.capacity), fares }}
         confirmed={confirmed}
       />
+
+      <section id="duplicar" className="mt-8 scroll-mt-4 border-t-2 border-linea pt-5">
+        <h2 className="mb-2 font-titulo text-lg text-azul">Duplicar</h2>
+        <DuplicateOuting
+          outingId={o.id}
+          sourceDate={fields.date}
+          sourceTime={fields.time}
+          today={today}
+          now={now}
+          taken={taken}
+        />
+      </section>
 
       <section className="mt-8 border-t-2 border-linea pt-5">
         <h2 className="mb-2 font-titulo text-lg text-azul">Borrar</h2>

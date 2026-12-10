@@ -17,14 +17,17 @@ export const metadata: Metadata = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function EditProposalPage({ params }: PageProps<"/admin/propuestas/[id]">) {
+export default function EditProposalPage({
+  params,
+  searchParams,
+}: PageProps<"/admin/propuestas/[id]">) {
   return (
     <AdminShell active="proposals">
       <Link href="/admin/propuestas" className="mb-2 inline-flex min-h-11 items-center text-azul underline">
         ← Volver a propuestas
       </Link>
       <Suspense fallback={<p className="text-gris">Cargando propuesta…</p>}>
-        <ProposalEditor params={params} />
+        <ProposalEditor params={params} searchParams={searchParams} />
       </Suspense>
     </AdminShell>
   );
@@ -37,8 +40,14 @@ type Row = ProposalInput & {
   proposal_photos: { id: string; path: string; position: number; created_at: string }[];
 };
 
-async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas/[id]">["params"] }) {
+async function ProposalEditor({
+  params,
+  searchParams,
+}: Pick<PageProps<"/admin/propuestas/[id]">, "params" | "searchParams">) {
   const { id } = await params;
+  // ?copias=N: vuelve de duplicar una salida.
+  const rawCopies = (await searchParams).copias;
+  const copies = typeof rawCopies === "string" && /^\d{1,2}$/.test(rawCopies) ? Number(rawCopies) : 0;
   const { supabase } = await requireAdmin();
   const notFound = (
     <NotFoundNote what="la propuesta" backHref="/admin/propuestas" backLabel="Ir a propuestas" />
@@ -78,6 +87,12 @@ async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas
   return (
     <>
       <h1 className="mb-4 font-titulo text-2xl text-azul">{row.title}</h1>
+      {copies > 0 ? (
+        <p role="status" className="mb-4 rounded-xl bg-[#DDF1E5] px-4 py-3 text-[15px] text-ok">
+          {copies === 1 ? "Se creó 1 salida" : `Se crearon ${copies} salidas`} en borrador.
+          Revisalas y publicalas cuando estén listas.
+        </p>
+      ) : null}
 
       <section className="mb-8">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
