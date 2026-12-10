@@ -216,14 +216,16 @@ describe("admin", () => {
   });
 
   it("el número de operación no se puede repetir", async () => {
+    // Único por corrida: los tests no reinician la base entre ejecuciones.
+    const operation = `OP-${crypto.randomUUID()}`;
     const { error: first } = await admin
       .from("bookings")
-      .update({ operation_number: "OP-123" })
+      .update({ operation_number: operation })
       .eq("id", seed.confirmedBookingId);
     expect(first).toBeNull();
     const { error: second } = await admin
       .from("bookings")
-      .update({ operation_number: "OP-123" })
+      .update({ operation_number: operation })
       .eq("id", seed.pendingBookingId);
     expect(second).not.toBeNull();
   });

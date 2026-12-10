@@ -11,7 +11,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
   return (
     <form action={action} className="grid gap-4">
       <div className="grid gap-1">
-        <label htmlFor="email" className="font-titulo text-[13px] tracking-wide text-azul">
+        <label htmlFor="email" className="font-titulo text-[14px] tracking-wide text-azul">
           Email
         </label>
         <input
@@ -25,7 +25,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
         />
       </div>
       <div className="grid gap-1">
-        <label htmlFor="password" className="font-titulo text-[13px] tracking-wide text-azul">
+        <label htmlFor="password" className="font-titulo text-[14px] tracking-wide text-azul">
           Contraseña
         </label>
         <input

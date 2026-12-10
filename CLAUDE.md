@@ -15,7 +15,8 @@ La especificación funcional está en `ESPECIFICACION.md`: leerla antes de cualq
 Proyecto en `C:\laragon\www\reservas` (disco local; no trabajar en la unidad de red U:, `node_modules` ahí es inutilizable).
 
 - Base local (Docker Desktop abierto): `npm run db:start` / `npm run db:stop`. `npx supabase status` muestra URL y claves.
-- Aplicar migraciones desde cero: `npm run db:reset`
+- Aplicar solo las migraciones nuevas, **sin borrar datos**: `npx supabase migration up --local`. Usar esto por defecto.
+- Aplicar migraciones desde cero: `npm run db:reset`. **Borra toda la base local, incluido el admin y los datos de prueba del usuario**: usarlo solo si hace falta y avisando antes; después correr `npm run create-admin`.
 - Crear el admin: completar `.env.local` (ver `.env.example`) y `npm run create-admin`
 - Desarrollo: `npm run dev`
 - Tests: `npm test` (los de base corren solo contra Supabase local)
