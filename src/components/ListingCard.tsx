@@ -1,26 +1,12 @@
 import Link from "next/link";
 import { formatDayMonth, formatOutingDate, formatPrice } from "@/lib/format";
-import { availabilityText, moreDatesText, type Listing } from "@/lib/listings";
-
-const PILL: Record<"plenty" | "few" | "full" | "closed", string> = {
-  plenty: "bg-[#E2EEFA] text-azul",
-  few: "bg-[#FFF0C2] text-[#7A5300]",
-  full: "bg-[#FBE0DC] text-rojo-osc",
-  closed: "bg-linea text-tinta",
-};
+import { moreDatesText, type Listing } from "@/lib/listings";
+import { AvailabilityPill } from "./AvailabilityPill";
 
 /** Tarjeta de la cartelera (cartel con sombra azul y óvalo de fecha, como en la maqueta). */
 export function ListingCard({ listing, coverUrl }: { listing: Listing; coverUrl: string | null }) {
   const { day, month } = formatDayMonth(listing.next.startsAt);
   const more = moreDatesText(listing.moreDates);
-  const tone =
-    listing.state === "full"
-      ? "full"
-      : listing.state === "closed"
-        ? "closed"
-        : listing.next.available <= 5
-          ? "few"
-          : "plenty";
 
   return (
     <Link
@@ -60,11 +46,7 @@ export function ListingCard({ listing, coverUrl }: { listing: Listing; coverUrl:
                 ? "Gratuita"
                 : `${listing.price.from ? "desde " : ""}${formatPrice(listing.price.amount)}`}
           </span>
-          <span
-            className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[14px] font-bold whitespace-nowrap ${PILL[tone]}`}
-          >
-            {availabilityText(listing.state, listing.next.available)}
-          </span>
+          <AvailabilityPill state={listing.state} available={listing.next.available} />
         </div>
       </div>
     </Link>
