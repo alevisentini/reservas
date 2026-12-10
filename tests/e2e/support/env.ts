@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { localEnv, serviceClient } from "../../tests/db/helpers";
+import { localEnv, serviceClient } from "../../db/helpers";
 
 export const AUTH_DIR = join(__dirname, "..", ".auth");
 export const STATE_FILE = join(AUTH_DIR, "state.json");
@@ -20,7 +20,7 @@ const LOCAL_URL = /^http:\/\/(127\.0\.0\.1|localhost)[:/]/;
  * los tests no corren: crearían y borrarían datos reales.
  */
 export function assertLocalSupabase(): void {
-  const envFile = join(__dirname, "..", "..", ".env.local");
+  const envFile = join(__dirname, "..", "..", "..", ".env.local");
   const text = existsSync(envFile) ? readFileSync(envFile, "utf8") : "";
   const appUrl = text.match(/^NEXT_PUBLIC_SUPABASE_URL=(.*)$/m)?.[1]?.trim().replace(/^"|"$/g, "") ?? "";
   if (!LOCAL_URL.test(appUrl)) {

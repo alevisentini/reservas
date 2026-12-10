@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createTestAdmin, deleteTestAdmin, loadAdmin } from "../support/env";
+import { open } from "../support/nav";
 
 // A1. Ingresar y salir del panel (docs/flujos.md). Sin la sesión guardada: el login es lo que se prueba.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -12,7 +13,8 @@ test("A1 · sin sesión, el panel lleva al login", async ({ page }) => {
 
 test("A1 · contraseña equivocada muestra el error", async ({ page }) => {
   const { email } = loadAdmin();
-  await page.goto("/admin/login");
+  // Esperar la hidratación: si no, el click hace un envío nativo y la página se recarga vacía.
+  await open(page, "/admin/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill("no-es-la-contraseña");
   await page.getByRole("button", { name: "Entrar" }).click();
@@ -32,7 +34,7 @@ test("A1 · el admin entra y sale", async ({ page }) => {
 });
 
 async function enterAndLeave(page: Page, email: string, password: string) {
-  await page.goto("/admin/login");
+  await open(page, "/admin/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Contraseña").fill(password);
   await page.getByRole("button", { name: "Entrar" }).click();

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Smoke tests e2e de los flujos principales (docs/flujos.md). Corren SOLO contra Supabase local:
-// e2e/global-setup.ts lo verifica antes de empezar. Comando: npm run test:e2e
+// tests/e2e/global-setup.ts lo verifica antes de empezar. Comando: npm run test:e2e
 const PORT = 3000;
 // localhost y no 127.0.0.1: en desarrollo, Next solo entrega su JavaScript al host con el que
 // arrancó (allowedDevOrigins); con 127.0.0.1 la página no se hidrata y los botones no responden.
@@ -16,9 +16,9 @@ for (const name of ["NO_PROXY", "no_proxy"]) {
 }
 
 export default defineConfig({
-  testDir: "./e2e",
-  globalSetup: "./e2e/global-setup.ts",
-  globalTeardown: "./e2e/global-teardown.ts",
+  testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
+  globalTeardown: "./tests/e2e/global-teardown.ts",
   // El servidor de desarrollo compila cada página la primera vez: en serie es más estable.
   fullyParallel: false,
   workers: 1,
@@ -40,13 +40,13 @@ export default defineConfig({
       name: "celular",
       dependencies: ["setup"],
       testMatch: /\.spec\.ts/,
-      use: { ...devices["Pixel 7"], storageState: "e2e/.auth/state.json" },
+      use: { ...devices["Pixel 7"], storageState: "tests/e2e/.auth/state.json" },
     },
     {
       name: "escritorio",
       dependencies: ["setup"],
       testMatch: /\.spec\.ts/,
-      use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth/state.json" },
+      use: { ...devices["Desktop Chrome"], storageState: "tests/e2e/.auth/state.json" },
     },
   ],
   webServer: {

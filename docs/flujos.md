@@ -7,7 +7,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 **Leyenda**
 - **Estado:** ✅ hecho · ⏳ pendiente (con la fase en que se hace).
 - **Smoke:** flujo principal, con smoke test e2e. Los casos de error se prueban en los tests unitarios y de base; el smoke test recorre el camino feliz y, a lo sumo, un error clave.
-- **Tests:** cada smoke test está en `e2e/admin/` (o `e2e/publico/`) con el id del flujo en el nombre, por ejemplo `a4-salida.spec.ts`. Se corren con `npm run test:e2e`, en tamaño celular y escritorio, siempre contra la base local.
+- **Tests:** cada smoke test está en `tests/e2e/admin/` (o `tests/e2e/publico/`) con el id del flujo en el nombre, por ejemplo `a4-salida.spec.ts`. Se corren con `npm run test:e2e`, en tamaño celular y escritorio, siempre contra la base local.
 
 ## Resumen
 

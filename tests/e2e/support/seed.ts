@@ -1,6 +1,6 @@
 // Datos de partida para los smoke tests, cargados directo en la base local.
 // Así cada test prueba su flujo sin depender de otro. Todo lleva el prefijo E2E (se borra al final).
-import { toArgentinaFields } from "../../src/lib/outing-form";
+import { toArgentinaFields } from "../../../src/lib/outing-form";
 import { E2E_PREFIX, service } from "./env";
 
 /** Título único por test, con el prefijo que limpia global-teardown. */
