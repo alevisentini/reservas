@@ -86,8 +86,17 @@ export async function deleteProposal(_prev: DeleteState, formData: FormData): Pr
     return { error: "Esta propuesta tiene salidas: no se puede borrar. Podés cancelar sus salidas." };
   }
 
+  const { data: photos } = await supabase
+    .from("proposal_photos")
+    .select("path")
+    .eq("proposal_id", id);
+
   const { error } = await supabase.from("proposals").delete().eq("id", id);
   if (error) return { error: "No pudimos borrar la propuesta. Probá de nuevo." };
+
+  // Las filas de fotos se borran en cascada; los archivos hay que sacarlos del bucket.
+  const paths = (photos ?? []).map((p) => p.path as string);
+  if (paths.length) await supabase.storage.from("photos").remove(paths);
 
   redirect("/admin/propuestas");
 }

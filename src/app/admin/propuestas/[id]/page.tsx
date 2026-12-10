@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import { PROPOSAL_FIELDS, type ProposalInput } from "@/lib/proposals";
 import { AdminShell } from "../../AdminShell";
+import { PhotoManager, type ManagedPhoto } from "../PhotoManager";
 import { DeleteProposal, ProposalForm } from "../ProposalForm";
 
 export const metadata: Metadata = {
@@ -27,7 +28,12 @@ export default function EditProposalPage({ params }: PageProps<"/admin/propuesta
   );
 }
 
-type Row = ProposalInput & { id: string; outings: { count: number }[] };
+type Row = ProposalInput & {
+  id: string;
+  cover_photo_path: string | null;
+  outings: { count: number }[];
+  proposal_photos: { id: string; path: string; position: number; created_at: string }[];
+};
 
 async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas/[id]">["params"] }) {
   const { id } = await params;
@@ -36,7 +42,9 @@ async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas
   const { supabase } = await requireAdmin();
   const { data, error } = await supabase
     .from("proposals")
-    .select(`id, ${PROPOSAL_FIELDS.join(", ")}, outings(count)`)
+    .select(
+      `id, ${PROPOSAL_FIELDS.join(", ")}, cover_photo_path, outings(count), proposal_photos(id, path, position, created_at)`,
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) {
@@ -53,10 +61,24 @@ async function ProposalEditor({ params }: { params: PageProps<"/admin/propuestas
     PROPOSAL_FIELDS.map((f) => [f, row[f] ?? ""]),
   ) as ProposalInput;
   const outingCount = row.outings[0]?.count ?? 0;
+  const photos: ManagedPhoto[] = [...row.proposal_photos]
+    .sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
+    .map((p) => ({
+      id: p.id,
+      url: supabase.storage.from("photos").getPublicUrl(p.path).data.publicUrl,
+      isCover: p.path === row.cover_photo_path,
+    }));
 
   return (
     <>
       <h1 className="mb-4 font-titulo text-2xl text-azul">{row.title}</h1>
+
+      <section className="mb-8">
+        <h2 className="mb-2 font-titulo text-lg text-azul">Fotos</h2>
+        <PhotoManager proposalId={row.id} photos={photos} />
+      </section>
+
+      <h2 className="mb-2 font-titulo text-lg text-azul">Textos</h2>
       <ProposalForm id={row.id} initial={initial} />
 
       <section className="mt-8 border-t-2 border-linea pt-5">
