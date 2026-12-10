@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
 import { AdminShell } from "../AdminShell";
 
@@ -23,6 +24,7 @@ export default function ProposalsPage() {
       </div>
       <Suspense fallback={<p className="text-gris">Cargando propuestas…</p>}>
         <ProposalsList />
+        <HydrationMark />
       </Suspense>
     </AdminShell>
   );

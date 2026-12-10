@@ -1,0 +1,263 @@
+# Flujos de CHIMITUR
+
+Recorridos de cada usuario, pantalla por pantalla: qué hace, qué ve y qué errores puede encontrar.
+Las reglas de negocio están en [`ESPECIFICACION.md`](../ESPECIFICACION.md), que manda si hay diferencias.
+Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1…) y, si es un flujo principal, lleva un **smoke test** e2e (Playwright) con el mismo id.
+
+**Leyenda**
+- **Estado:** ✅ hecho · ⏳ pendiente (con la fase en que se hace).
+- **Smoke:** flujo principal, con smoke test e2e. Los casos de error se prueban en los tests unitarios y de base; el smoke test recorre el camino feliz y, a lo sumo, un error clave.
+- **Tests:** cada smoke test está en `tests/e2e/admin/` (o `tests/e2e/publico/`) con el id del flujo en el nombre, por ejemplo `a4-salida.spec.ts`. Se corren con `npm run test:e2e`, en tamaño celular y escritorio, siempre contra la base local.
+
+## Resumen
+
+| Id | Flujo | Usuario | Estado | Smoke |
+| --- | --- | --- | --- | --- |
+| A1 | Ingresar y salir del panel | Admin | ✅ | Sí |
+| A2 | Crear y editar una propuesta | Admin | ✅ | Sí |
+| A3 | Fotos de una propuesta | Admin | ✅ | Sí |
+| A4 | Crear una salida con tarifas | Admin | ✅ | Sí |
+| A5 | Editar una salida | Admin | ✅ | No |
+| A6 | Publicar, cerrar, reabrir y cancelar | Admin | ✅ | Sí |
+| A7 | Duplicar una salida | Admin | ✅ | Sí |
+| A8 | Borrar una salida o una propuesta | Admin | ✅ | No |
+| A9 | Revisar reservas: aprobar o rechazar | Admin | ⏳ fase 4 | Sí |
+| A10 | Participantes de una salida y exportación | Admin | ⏳ fase 5 | Sí |
+| P1 | Ver la cartelera | Público | ⏳ fase 3 | Sí |
+| P2 | Ver el detalle de una salida | Público | ⏳ fase 3 | Sí |
+| P3 | Reservar con participantes (y menores) | Público | ⏳ fase 3 | Sí |
+| P4 | Pagar y subir el comprobante | Público | ⏳ fase 4 | Sí |
+| P5 | Reserva sin pago (total $0) | Público | ⏳ fases 3–4 | Sí |
+| P6 | Confirmación y aviso por WhatsApp | Público | ⏳ fases 4–5 | No |
+
+## Pantallas
+
+| Ruta | Pantalla | Acceso |
+| --- | --- | --- |
+| `/` | Portada (hoy provisoria; la cartelera llega en la fase 3) | Público |
+| `/admin/login` | Ingreso al panel | Público |
+| `/admin` | Panel, solapa **Salidas**: lista de salidas | Admin |
+| `/admin/propuestas` | Panel, solapa **Propuestas**: lista de propuestas | Admin |
+| `/admin/propuestas/nueva` | Nueva propuesta | Admin |
+| `/admin/propuestas/[id]` | Propuesta: salidas, fotos, textos y borrar | Admin |
+| `/admin/salidas/nueva?propuesta=[id]` | Nueva salida de una propuesta | Admin |
+| `/admin/salidas/[id]` | Salida: estado, edición, duplicar y borrar | Admin |
+
+Cualquier ruta `/admin/...` sin sesión de admin lleva a `/admin/login`.
+
+---
+
+## Admin
+
+### A1. Ingresar y salir del panel ✅ · Smoke
+
+**Pasos**
+1. Entrar a `/admin/login` ("Panel del Chimi").
+2. Completar **Email** y **Contraseña** y tocar **Entrar**.
+3. Se abre `/admin`, solapa **Salidas**.
+4. Para salir, tocar **Salir** (arriba a la derecha): vuelve a `/admin/login`.
+
+**Errores**
+- Email con formato inválido o contraseña vacía: "Revisá el email y la contraseña."
+- Email o contraseña equivocados: "Email o contraseña incorrectos."
+- Usuario válido que no es admin: "Esta cuenta no tiene permiso para entrar al panel." (y se cierra su sesión).
+- Entrar a una ruta del panel sin sesión: redirige a `/admin/login`.
+
+**Smoke:** ingresar con el admin de prueba y ver la solapa Salidas; salir; entrar a `/admin` sin sesión y terminar en el login.
+
+### A2. Crear y editar una propuesta ✅ · Smoke
+
+Una propuesta es el "formato" de una salida (título, descripciones, punto de encuentro…). Las fechas van en sus salidas (A4).
+
+**Pasos para crear**
+1. Solapa **Propuestas** → **+ Nueva propuesta**.
+2. Completar los campos. Solo **Título** es obligatorio:
+   - Título (hasta 120 caracteres).
+   - Descripción corta (300; aparece en la tarjeta de la cartelera).
+   - Descripción larga (5.000).
+   - Punto de encuentro (300).
+   - Qué incluye (1.000), Qué llevar (1.000), Observaciones (2.000; por ejemplo, qué pasa si llueve).
+3. Tocar **Crear propuesta**: se abre la pantalla de la propuesta (`/admin/propuestas/[id]`).
+
+**Pasos para editar**
+1. Solapa **Propuestas** → tocar la propuesta.
+2. En **Textos**, cambiar lo que haga falta y tocar **Guardar cambios**: aparece "Cambios guardados."
+
+**Lo que se ve**
+- La lista de propuestas muestra miniatura (portada o ilustración del puente), título y cantidad de salidas ("Sin salidas", "1 salida", "N salidas").
+- La pantalla de la propuesta tiene, en orden: **Salidas**, **Fotos**, **Textos** y **Borrar**.
+
+**Errores**
+- Título vacío: "Poné un título."
+- Texto más largo que el límite: "Máximo N caracteres."
+
+**Smoke:** crear una propuesta con título y descripción corta, verla en la lista, editar el título y ver "Cambios guardados."
+
+### A3. Fotos de una propuesta ✅ · Smoke
+
+**Pasos**
+1. En la propuesta, sección **Fotos**, tocar **+ Subir fotos** (o **+ Agregar fotos** si ya tiene) y elegir una o varias imágenes.
+2. El navegador las achica (1600 px, WebP) y las sube una por una: "Subiendo 1 de N…".
+3. La primera foto queda marcada como **Portada**.
+4. Con cada foto se puede: mover antes (←) o después (→), marcarla como **Portada** o **Borrar** (pide confirmación).
+
+**Reglas**
+- Hasta 12 fotos por propuesta. Al llegar: "Llegaste al máximo de fotos."
+- Formatos JPG, PNG o WebP; máximo 3 MB ya achicada.
+- La portada es la foto de la tarjeta en la cartelera. Sin fotos se usa la ilustración del puente.
+- Si se borra la portada, pasa a serlo la primera foto que queda.
+
+**Errores**
+- Archivo que no es imagen: "Formato no admitido. Usá una foto JPG, PNG o WebP."
+- Más fotos que el lugar libre: "No se subieron N: el máximo es 12 fotos."
+
+**Smoke:** subir una foto a una propuesta nueva y verla marcada como Portada.
+
+### A4. Crear una salida con tarifas ✅ · Smoke
+
+Una salida es una fecha concreta de una propuesta, con cupo y tarifas.
+
+**Pasos**
+1. En la propuesta, sección **Salidas** → **+ Nueva salida**.
+2. Completar:
+   - **Fecha** y **Hora** (hora de Argentina). Tienen que ser futuras.
+   - **Cupo**: entre 1 y 10.000.
+   - **Tarifas**: nombre (hasta 60 caracteres) y precio en pesos enteros. Debajo de cada precio se ve cómo queda ("Se muestra: $7.000"; con 0, "Gratuita"). Se pueden agregar (**+ Agregar tarifa**, hasta 20), ordenar (↑ ↓) y quitar.
+3. Tocar **Crear salida**: se abre la pantalla de la salida, en estado **Borrador**.
+
+**Reglas**
+- Una salida nueva nace en borrador. Sin tarifas se puede guardar, pero no publicar ("Sin tarifas, la salida no se puede publicar.").
+- Precio: el punto solo vale como separador de miles (`7.000`). "4.5" o "4500,50" se rechazan.
+
+**Errores**
+- Fecha u hora vacías: "Elegí la fecha." / "Elegí la hora."
+- Fecha pasada: "Esa fecha ya pasó: elegí una fecha futura."
+- Cupo fuera de rango: "Poné un cupo entre 1 y 10.000."
+- Tarifa sin nombre: "Poné un nombre."
+- Precio inválido: "Poné un precio en pesos enteros, como 4500 o 4.500 (0 si es gratuita)."
+
+**Smoke:** crear una salida futura con dos tarifas (una paga y una gratuita) y verla en borrador; probar un precio "4.5" y ver el error.
+
+### A5. Editar una salida ✅
+
+**Pasos**
+1. Solapa **Salidas** → **Editar** en la salida (o tocarla desde su propuesta).
+2. Cambiar fecha, hora, cupo o tarifas y tocar **Guardar cambios**: aparece "Cambios guardados."
+
+**Reglas**
+- **Cupo:** no puede quedar por debajo de los lugares confirmados ("Ya hay N lugares confirmados: el cupo no puede ser menor.").
+- **Tarifa ya elegida por participantes:** no se puede quitar (el botón Quitar queda deshabilitado). Su precio sí se puede cambiar, con el aviso "Cambiar el precio no modifica lo que ya reservaron."
+- **Cambiar la fecha con reservas confirmadas:** se permite, con el aviso "si cambiás la fecha o la hora, avisales. El cambio queda registrado." Cada cambio de la salida y sus tarifas queda registrado con quién y cuándo.
+- **Publicada o cerrada:** tiene que tener al menos una tarifa.
+- **Cancelada o pasada:** no se edita. La pantalla muestra cupo y tarifas en solo lectura y sugiere duplicarla.
+
+### A6. Publicar, cerrar, reabrir y cancelar ✅ · Smoke
+
+Los botones de estado están en la lista de salidas (`/admin`) y en la pantalla de cada salida.
+
+**Estados y acciones**
+
+| Estado actual | Acciones posibles |
+| --- | --- |
+| Borrador | **Publicar** (exige tarifas y fecha futura) · **Cancelar** |
+| Publicada | **Cerrar** (deja de tomar reservas nuevas) · **Cancelar** |
+| Cerrada | **Reabrir** (exige tarifas y fecha futura) · **Cancelar** |
+| Cancelada | Ninguna: es final. Para reprogramarla, se duplica (A7). |
+
+- **Cancelar** pide confirmación ("Sale de la cartelera y no se puede deshacer."). Si tiene lugares confirmados, lo avisa: esas reservas se gestionan aparte y las devoluciones se hacen fuera de la app.
+- El público ve las salidas **publicadas** y **cerradas**; solo las publicadas toman reservas (fase 3).
+
+**Lo que se ve en la lista de salidas**
+- **Próximas** y, desplegable, **Pasadas (N)**.
+- Cada salida: miniatura, propuesta, fecha ("sáb 20/3 · 21:00"), estado, "N/M confirmados" y, si corresponde, "Sin tarifas".
+- Botones **Editar**, **Duplicar** y los de estado.
+
+**Errores**
+- Publicar sin tarifas: "Cargá al menos una tarifa antes de publicar la salida."
+- Publicar una salida pasada: "La salida ya pasó: no se puede publicar."
+- Si la salida cambió en otra pestaña: "La salida cambió mientras tanto. Recargá la página y revisala."
+
+**Smoke:** publicar una salida con tarifas, cerrarla, reabrirla y cancelarla (aceptando la confirmación); ver que cancelada queda en solo lectura.
+
+### A7. Duplicar una salida ✅ · Smoke
+
+Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar una salida cancelada.
+
+**Pasos**
+1. En la lista de salidas, tocar **Duplicar** (o ir a la sección **Duplicar** de la salida).
+2. Elegir el modo:
+   - **Una fecha:** elegir la fecha. La hora viene cargada con la de la salida original.
+   - **Varias fechas:** elegir **Desde**, **Hasta**, los **días de la semana** y la hora. Arranca con el día de la semana de la original, desde hoy hasta fin de mes.
+3. Revisar la lista de fechas que se van a crear y destildar las que no van (por ejemplo, un feriado).
+4. Tocar **Crear N salidas**: se abre la propuesta con el aviso "Se crearon N salidas en borrador."
+
+**Reglas**
+- Las copias nacen en **borrador**, con el mismo cupo y las mismas tarifas, y sin reservas.
+- Hasta 60 por vez. Se crean todas o ninguna.
+- Las fechas pasadas aparecen tachadas ("ya pasó") y no se crean.
+- Si una fecha coincide con otra salida vigente de la misma propuesta, se avisa ("Ya hay una salida ese día y hora") sin bloquear.
+
+**Errores**
+- Rango inválido: "La fecha final es anterior a la inicial." · "El rango no puede pasar de un año."
+- Sin días elegidos: "Elegí al menos un día de la semana."
+- Más de 60: "Son N fechas: podés crear hasta 60 por vez."
+
+**Smoke:** duplicar una salida a "Varias fechas" (un día de la semana en un rango de un mes), destildar una fecha y ver las copias en borrador en la propuesta.
+
+### A8. Borrar una salida o una propuesta ✅
+
+**Salida**
+- Solo se borra si está en **borrador** y **sin reservas**. Si no, se cancela (A6).
+- En la pantalla de la salida, sección **Borrar** → **Borrar salida** → confirmar. Vuelve a la propuesta.
+
+**Propuesta**
+- Solo se borra si **no tiene salidas**. Si tiene, se cancelan sus salidas.
+- En la pantalla de la propuesta, sección **Borrar** → **Borrar propuesta** → confirmar. También se borran sus fotos del almacenamiento. Vuelve a la lista de propuestas.
+
+**Errores**
+- Salida que cambió de estado mientras tanto: "La salida cambió mientras tanto y no se borró. Recargá la página y revisala."
+- Propuesta con salidas: "Esta propuesta tiene salidas: no se puede borrar. Podés cancelar sus salidas."
+
+### A9. Revisar reservas: aprobar o rechazar ⏳ fase 4 · Smoke
+
+Según la especificación (sección 5 y pantalla admin 3):
+- Bandeja de reservas pendientes, ordenadas por llegada del comprobante, con el comprobante junto a los datos.
+- **Aprobar:** revisa el cupo de forma atómica en la base. Si no alcanza, bloquea y avisa "faltan X lugares".
+- **Rechazar:** el admin escribe el motivo.
+- Se rechazan comprobantes con un número de operación ya usado.
+
+Se detalla al implementarlo.
+
+### A10. Participantes de una salida y exportación ⏳ fase 5 · Smoke
+
+Según la especificación (pantalla admin 4): lista de participantes confirmados con DNI y aclaraciones, exportable (CSV o impresión) para el día de la salida. Se detalla al implementarlo.
+
+---
+
+## Público
+
+Hoy el público solo ve la portada provisoria en `/`. Estos flujos se detallan al implementar cada fase.
+
+### P1. Ver la cartelera ⏳ fase 3 · Smoke
+Home con la portada de marca y las próximas salidas en tarjetas (foto de portada, título, fecha, precio). Con cupo completo se muestra "Cupo completo".
+
+### P2. Ver el detalle de una salida ⏳ fase 3 · Smoke
+Fotos, descripción, punto de encuentro, tarifas, cupo restante (solo descuentan las confirmadas) y botón **Reservar**.
+
+### P3. Reservar con participantes (y menores) ⏳ fase 3 · Smoke
+Formulario con contacto, participantes (uno por tarifa elegida), fecha de nacimiento por participante, aclaraciones y aviso de privacidad. Si hay un menor, la reserva exige el DNI de un adulto responsable (validado también en el servidor). Aviso: "Tu lugar queda confirmado cuando verifiquemos tu transferencia."
+
+### P4. Pagar y subir el comprobante ⏳ fase 4 · Smoke
+Resumen, monto total, alias y titular con botón para copiar el alias, y carga del comprobante (imagen o PDF).
+
+### P5. Reserva sin pago (total $0) ⏳ fases 3–4 · Smoke
+Si el total de la reserva es $0, no hay pago ni comprobante: la reserva queda pendiente y el admin la aprueba igual (con la misma regla de cupo).
+
+### P6. Confirmación y aviso por WhatsApp ⏳ fases 4–5
+"Recibimos tu comprobante, te confirmamos por WhatsApp", con un botón que abre WhatsApp con el mensaje armado.
+
+---
+
+## Pendiente de decisión
+
+- **Datos de pago y contacto** (alias, titular, CVU, WhatsApp, Instagram): la base los tiene en `app_config`, pero la especificación no define en qué pantalla los edita el admin. Hay que decidirlo antes de la fase 4.

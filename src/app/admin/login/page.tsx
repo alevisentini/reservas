@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { HydrationMark } from "@/components/HydrationMark";
 import { SiteHeader } from "@/components/SiteHeader";
 import { LoginForm } from "./LoginForm";
 
@@ -18,6 +19,7 @@ export default function LoginPage({ searchParams }: PageProps<"/admin/login">) {
         <div className="rounded-2xl border-[2.5px] border-azul bg-white p-5 shadow-cartel">
           <Suspense fallback={<LoginForm />}>
             <LoginFormWithError searchParams={searchParams} />
+            <HydrationMark />
           </Suspense>
         </div>
       </main>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
 import { AdminShell } from "../../AdminShell";
 import { NotFoundNote } from "../../NotFoundNote";
@@ -18,6 +19,7 @@ export default function NewOutingPage({ searchParams }: PageProps<"/admin/salida
     <AdminShell active="outings">
       <Suspense fallback={<p className="text-gris">Cargando…</p>}>
         <NewOuting searchParams={searchParams} />
+        <HydrationMark />
       </Suspense>
     </AdminShell>
   );
