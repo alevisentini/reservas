@@ -219,6 +219,161 @@ describe("cupo y confirmados", () => {
   });
 });
 
+describe("save_outing: fechas, estados y datos inválidos", () => {
+  it("no acepta una fecha pasada, ni al crear ni al editar", async () => {
+    const { error } = await save(admin, { startsAt: "2020-01-01T21:00:00-03:00", fares: [] });
+    expect(error?.message).toMatch(/ya pasó/);
+    const { data: id } = await save(admin, { fares: [] });
+    const { error: e2 } = await save(admin, { id, startsAt: "2020-01-01T21:00:00-03:00", fares: [] });
+    expect(e2?.message).toMatch(/ya pasó/);
+  });
+
+  it("no edita una salida cancelada", async () => {
+    const { data: id } = await save(admin, { capacity: 20, fares: [{ name: "A", price: 1 }] });
+    await service.from("outings").update({ status: "cancelled" }).eq("id", id);
+    const { error } = await save(admin, { id, capacity: 30, fares: [] });
+    expect(error?.message).toMatch(/cancelada no se edita/);
+    const { data } = await service.from("outings").select("capacity").eq("id", id).single();
+    expect(data!.capacity).toBe(20);
+  });
+
+  it("no edita una salida que ya pasó", async () => {
+    const past = await insertOne<{ id: string }>("outings", {
+      proposal_id: proposalId,
+      starts_at: "2020-01-01T21:00:00-03:00",
+      capacity: 10,
+    });
+    const { error } = await save(admin, { id: past.id, fares: [] });
+    expect(error?.message).toMatch(/ya pasó: no se edita/);
+  });
+
+  it("no acepta la misma tarifa dos veces", async () => {
+    const { data: id } = await save(admin, { fares: [{ name: "Adulto", price: 5000 }] });
+    const [fare] = await faresOf(id);
+    const { error } = await save(admin, {
+      id,
+      fares: [
+        { id: fare.id, name: "Adulto", price: 5000 },
+        { id: fare.id, name: "Menor", price: 0 },
+      ],
+    });
+    expect(error?.message).toMatch(/inválidas/);
+    expect(await faresOf(id)).toMatchObject([{ name: "Adulto", price: 5000 }]);
+  });
+
+  it("no acepta una propuesta que no es la de la salida", async () => {
+    const { data: id } = await save(admin, { fares: [] });
+    const other = await insertOne<{ id: string }>("proposals", { title: "Otra" });
+    const { error } = await admin.rpc("save_outing", {
+      p_outing_id: id,
+      p_proposal_id: other.id,
+      p_starts_at: "2027-05-08T21:00:00-03:00",
+      p_capacity: 20,
+      p_fares: [],
+    });
+    expect(error?.message).toMatch(/inválido/);
+  });
+});
+
+describe("registro de cambios de la salida", () => {
+  it("guarda quién y cuándo cambió la fecha", async () => {
+    const { client, userId } = await userClient({ admin: true });
+    const { data: id } = await save(client, { fares: [{ name: "Adulto", price: 7000 }] });
+    const { error } = await save(client, {
+      id,
+      startsAt: "2027-05-09T21:00:00-03:00",
+      fares: (await faresOf(id)).map(({ id: fid, name, price }) => ({ id: fid, name, price })),
+    });
+    expect(error).toBeNull();
+    const { data: rows } = await service
+      .from("outing_audit")
+      .select("table_name, action, changed_by, old_data, new_data")
+      .eq("outing_id", id)
+      .eq("table_name", "outings");
+    expect(rows).toHaveLength(1);
+    expect(rows![0]).toMatchObject({ action: "update", changed_by: userId });
+    expect(new Date(rows![0].old_data.starts_at).toISOString()).toBe("2027-05-09T00:00:00.000Z");
+    expect(new Date(rows![0].new_data.starts_at).toISOString()).toBe("2027-05-10T00:00:00.000Z");
+  });
+
+  it("guardar sin cambios no deja registro", async () => {
+    const { data: id } = await save(admin, { fares: [{ name: "Adulto", price: 7000 }] });
+    const fares = (await faresOf(id)).map(({ id: fid, name, price }) => ({ id: fid, name, price }));
+    const { count: before } = await service
+      .from("outing_audit")
+      .select("id", { count: "exact", head: true })
+      .eq("outing_id", id);
+    await save(admin, { id, fares });
+    const { count: after } = await service
+      .from("outing_audit")
+      .select("id", { count: "exact", head: true })
+      .eq("outing_id", id);
+    expect(after).toBe(before);
+  });
+
+  it("nadie lo puede leer salvo el admin, ni escribir", async () => {
+    const { data } = await anon.from("outing_audit").select("id");
+    expect(data ?? []).toEqual([]);
+    const { data: s } = await stranger.from("outing_audit").select("id");
+    expect(s ?? []).toEqual([]);
+    const { error } = await admin.from("outing_audit").insert({
+      outing_id: proposalId,
+      table_name: "x",
+      action: "x",
+    });
+    expect(error).not.toBeNull();
+  });
+});
+
+describe("publicar", () => {
+  it("la base no deja publicar sin tarifas", async () => {
+    const { data: id } = await save(admin, { fares: [] });
+    const { error } = await admin.from("outings").update({ status: "published" }).eq("id", id);
+    expect(error?.message).toMatch(/al menos una tarifa/);
+  });
+
+  it("la base no deja publicar una salida pasada", async () => {
+    const past = await insertOne<{ id: string }>("outings", {
+      proposal_id: proposalId,
+      starts_at: "2020-01-01T21:00:00-03:00",
+      capacity: 10,
+    });
+    await insertOne("fares", { outing_id: past.id, name: "A", price: 1 });
+    const { error } = await admin.from("outings").update({ status: "published" }).eq("id", past.id);
+    expect(error?.message).toMatch(/ya pasó/);
+  });
+
+  it("concurrencia: quitar tarifas y publicar a la vez nunca deja una publicada sin tarifas", async () => {
+    const { client: other } = await userClient({ admin: true });
+    for (let i = 0; i < 10; i++) {
+      const { data: id } = await save(admin, { fares: [{ name: "Adulto", price: 7000 }] });
+      await Promise.all([
+        save(admin, { id, fares: [] }),
+        other.from("outings").update({ status: "published" }).eq("id", id).eq("status", "draft"),
+      ]);
+      const { data } = await service.from("outings").select("status, fares(count)").eq("id", id).single();
+      const fares = (data as unknown as { fares: { count: number }[] }).fares[0].count;
+      if (data!.status === "published") expect(fares).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("confirmados por salida", () => {
+  it("cuenta participantes de reservas confirmadas, solo para el admin", async () => {
+    const { data: id } = await save(admin, { capacity: 10, fares: [{ name: "Adulto", price: 7000 }] });
+    const [fare] = await faresOf(id);
+    await confirmBooking(id, fare.id, 2);
+    const { data, error } = await admin.rpc("outing_confirmed_counts");
+    expect(error).toBeNull();
+    expect(data.find((r: { outing_id: string }) => r.outing_id === id)).toEqual({
+      outing_id: id,
+      confirmed: 2,
+    });
+    expect((await anon.rpc("outing_confirmed_counts")).error).not.toBeNull();
+    expect((await stranger.rpc("outing_confirmed_counts")).error).not.toBeNull();
+  });
+});
+
 describe("save_outing sin permiso", () => {
   for (const [label, client] of [
     ["público (anon)", () => anon],
