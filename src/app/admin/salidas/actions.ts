@@ -14,6 +14,8 @@ export type OutingFormState = {
   saved: boolean;
   /** Tarifas recién guardadas (con sus ids), para que el formulario se ponga al día. */
   fares: FareRow[] | null;
+  /** Se guardó pero no se pudieron releer las tarifas: hay que recargar antes de volver a guardar. */
+  needsReload: boolean;
 };
 
 export type DeleteOutingState = { error: string | null };
@@ -36,6 +38,7 @@ export async function saveOuting(
     error,
     saved: false,
     fares: null,
+    needsReload: false,
   });
 
   const rawOutingId = formData.get("outingId");
@@ -54,6 +57,7 @@ export async function saveOuting(
     time: formData.get("time"),
     capacity: formData.get("capacity"),
     fares: formData.get("fares"),
+    now: Date.now(),
   });
   if (!parsed.ok) return fail("Revisá los campos marcados.", parsed.errors);
 
@@ -69,7 +73,17 @@ export async function saveOuting(
   if (outingId === null) redirect(`/admin/salidas/${savedId as string}`);
 
   refresh();
-  return { errors: {}, error: null, saved: true, fares: await loadFareRows(supabase, outingId) };
+  const fares = await loadFareRows(supabase, outingId);
+  if (!fares) {
+    return {
+      errors: {},
+      error: "Se guardó, pero no pudimos volver a leer las tarifas. Recargá la página antes de seguir.",
+      saved: true,
+      fares: null,
+      needsReload: true,
+    };
+  }
+  return { errors: {}, error: null, saved: true, fares, needsReload: false };
 }
 
 export type DuplicateOutingState = { error: string | null };
@@ -137,8 +151,16 @@ export async function deleteOuting(
     return { error: "Tiene reservas: no se puede borrar. Podés cancelarla." };
   }
 
-  const { error } = await supabase.from("outings").delete().eq("id", id).eq("status", "draft");
+  const { data: deleted, error } = await supabase
+    .from("outings")
+    .delete()
+    .eq("id", id)
+    .eq("status", "draft")
+    .select("id");
   if (error) return { error: "No pudimos borrar la salida. Probá de nuevo." };
+  if (!deleted?.length) {
+    return { error: "La salida cambió mientras tanto y no se borró. Recargá la página y revisala." };
+  }
 
   redirect(`/admin/propuestas/${outing.proposal_id}`);
 }

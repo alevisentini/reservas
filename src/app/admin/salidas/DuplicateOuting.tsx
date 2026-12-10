@@ -53,6 +53,15 @@ export function DuplicateOuting({
   });
   const [skipped, setSkipped] = useState<Set<string>>(() => new Set());
 
+  // Las fechas destildadas valen para la lista que se estaba viendo: al cambiar de modo o
+  // de rango se vuelve a empezar, así una fecha no queda destildada sin que se vea por qué.
+  const [listKey, setListKey] = useState("");
+  const currentKey = `${mode}|${oneDate}|${from}|${to}|${weekdays.join(",")}`;
+  if (currentKey !== listKey) {
+    setListKey(currentKey);
+    if (skipped.size) setSkipped(new Set());
+  }
+
   const takenSet = useMemo(() => new Set(taken), [taken]);
 
   const generated = useMemo(
@@ -88,7 +97,7 @@ export function DuplicateOuting({
       type="button"
       aria-pressed={mode === m}
       onClick={() => setMode(m)}
-      className="min-h-11 flex-1 rounded-[10px] border-2 border-azul px-3 font-titulo text-[13px] tracking-wide aria-pressed:bg-azul aria-pressed:text-crema aria-[pressed=false]:bg-white aria-[pressed=false]:text-azul"
+      className="min-h-11 flex-1 rounded-[10px] border-2 border-azul px-3 font-titulo text-[14px] tracking-wide aria-pressed:bg-azul aria-pressed:text-crema aria-[pressed=false]:bg-white aria-[pressed=false]:text-azul"
     >
       {text}
     </button>

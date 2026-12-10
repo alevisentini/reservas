@@ -25,7 +25,7 @@ type OutingRow = {
   fares: { count: number }[];
 };
 
-type ConfirmedRow = { outing_id: string; participants: { count: number }[] };
+type ConfirmedRow = { outing_id: string; confirmed: number };
 
 /**
  * Salidas para la lista del admin, con lugares confirmados (solo reservas confirmadas).
@@ -41,15 +41,14 @@ export async function loadAdminOutings(
         "id, proposal_id, starts_at, capacity, status, proposal:proposals(title, cover_photo_path), fares(count)",
       )
       .order("starts_at", { ascending: true }),
-    supabase.from("bookings").select("outing_id, participants(count)").eq("status", "confirmed"),
+    // Una fila por salida, contada en la base (no depende del límite de filas de la API).
+    supabase.rpc("outing_confirmed_counts"),
   ]);
   if (outingsRes.error || confirmedRes.error) return null;
 
-  const confirmedByOuting = new Map<string, number>();
-  for (const b of confirmedRes.data as unknown as ConfirmedRow[]) {
-    const n = b.participants[0]?.count ?? 0;
-    confirmedByOuting.set(b.outing_id, (confirmedByOuting.get(b.outing_id) ?? 0) + n);
-  }
+  const confirmedByOuting = new Map<string, number>(
+    (confirmedRes.data as ConfirmedRow[]).map((r) => [r.outing_id, r.confirmed]),
+  );
 
   const now = Date.now();
   const outings = (outingsRes.data as unknown as OutingRow[]).map<AdminOuting>((o) => {

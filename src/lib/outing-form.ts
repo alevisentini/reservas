@@ -23,11 +23,14 @@ export type OutingErrors = {
   fareRows?: Record<number, { name?: string; price?: string }>;
 };
 
-/** "4.500", "$ 4500" o "4500" → 4500. Devuelve null si no es un entero válido. */
+/**
+ * "4.500", "$ 4500" o "4500" → 4500. El punto solo vale como separador de miles
+ * (grupos de 3): "4.5" o "4500.50" devuelven null en vez de convertirse en otro número.
+ */
 export function parsePrice(text: string): number | null {
-  const clean = text.replace(/[$\s.]/g, "");
-  if (!/^\d+$/.test(clean)) return null;
-  const n = Number(clean);
+  const clean = text.replace(/[$\s]/g, "");
+  if (!/^\d+$/.test(clean) && !/^\d{1,3}(\.\d{3})+$/.test(clean)) return null;
+  const n = Number(clean.replace(/\./g, ""));
   return Number.isSafeInteger(n) ? n : null;
 }
 
@@ -69,6 +72,8 @@ export function parseOutingForm(input: {
   time: unknown;
   capacity: unknown;
   fares: unknown;
+  /** Instante actual: la fecha tiene que ser posterior. */
+  now: number;
 }): { ok: true; data: OutingData } | { ok: false; errors: OutingErrors } {
   const errors: OutingErrors = {};
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -79,6 +84,9 @@ export function parseOutingForm(input: {
   if (!time) errors.time = "Elegí la hora.";
   const startsAt = date && time ? toArgentinaInstant(date, time) : null;
   if (date && time && !startsAt) errors.date = "Fecha u hora inválida.";
+  else if (startsAt && new Date(startsAt).getTime() <= input.now) {
+    errors.date = "Esa fecha ya pasó: elegí una fecha futura.";
+  }
 
   const capacityText = str(input.capacity);
   const capacity = /^\d+$/.test(capacityText) ? Number(capacityText) : NaN;
@@ -107,7 +115,7 @@ export function parseOutingForm(input: {
       const row: { name?: string; price?: string } = {};
       if (!name) row.name = "Poné un nombre.";
       else if ([...name].length > 60) row.name = "Máximo 60 caracteres.";
-      if (price === null) row.price = "Poné un precio en pesos (0 si es gratuita).";
+      if (price === null) row.price = "Poné un precio en pesos enteros, como 4500 o 4.500 (0 si es gratuita).";
       else if (price > MAX_FARE_PRICE) row.price = "Precio demasiado alto.";
       if (row.name || row.price) rows[i] = row;
       else fares.push({ ...(id ? { id } : {}), name, price: price! });

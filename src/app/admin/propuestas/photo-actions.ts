@@ -10,6 +10,7 @@ import {
   movePhotoOrder,
   PHOTO_EXTENSION,
 } from "@/lib/photos";
+import { removePhotoFiles } from "./photo-storage";
 
 export type PhotoResult = { error: string | null };
 
@@ -34,11 +35,12 @@ export async function uploadProposalPhoto(formData: FormData): Promise<PhotoResu
   const type = detectImageType(bytes);
   if (!type) return { error: "Formato no admitido. Usá una foto JPG, PNG o WebP." };
 
+  // Chequeo previo para no subir el archivo en vano. El límite real lo hace cumplir la base.
   const { data: proposal, error: readError } = await supabase
     .from("proposals")
-    .select("id, cover_photo_path, proposal_photos(count)")
+    .select("id, proposal_photos(count)")
     .eq("id", proposalId)
-    .maybeSingle<{ id: string; cover_photo_path: string | null; proposal_photos: { count: number }[] }>();
+    .maybeSingle<{ id: string; proposal_photos: { count: number }[] }>();
   if (readError) return { error: "No pudimos leer la propuesta. Probá de nuevo." };
   if (!proposal) return { error: "La propuesta ya no existe." };
   if ((proposal.proposal_photos[0]?.count ?? 0) >= MAX_PHOTOS_PER_PROPOSAL) {
@@ -52,24 +54,17 @@ export async function uploadProposalPhoto(formData: FormData): Promise<PhotoResu
     .upload(path, bytes, { contentType: type, upsert: false, cacheControl: "31536000" });
   if (uploadError) return { error: "No pudimos subir la foto. Probá de nuevo." };
 
-  const { data: last } = await supabase
-    .from("proposal_photos")
-    .select("position")
-    .eq("proposal_id", proposalId)
-    .order("position", { ascending: false })
-    .limit(1)
-    .maybeSingle<{ position: number }>();
-
-  const { error: insertError } = await supabase
-    .from("proposal_photos")
-    .insert({ proposal_id: proposalId, path, position: (last?.position ?? -1) + 1 });
+  // Fila, posición y portada (si no tenía) en una sola transacción, con la propuesta bloqueada.
+  const { error: insertError } = await supabase.rpc("add_proposal_photo", {
+    p_proposal_id: proposalId,
+    p_path: path,
+  });
   if (insertError) {
-    await supabase.storage.from(BUCKET).remove([path]);
-    return { error: "No pudimos guardar la foto. Probá de nuevo." };
-  }
-
-  if (!proposal.cover_photo_path) {
-    await supabase.from("proposals").update({ cover_photo_path: path }).eq("id", proposalId);
+    await removePhotoFiles(supabase, [path]);
+    return {
+      error:
+        insertError.code === "P0001" ? insertError.message : "No pudimos guardar la foto. Probá de nuevo.",
+    };
   }
 
   refresh();
@@ -117,13 +112,18 @@ export async function moveProposalPhoto(
   );
   if (!order) return { error: null }; // ya está en el extremo: no hay nada que mover
 
-  // Renumera 0..n-1 para dejar el orden prolijo aunque hubiera posiciones repetidas.
-  for (const [position, id] of order.entries()) {
-    const { error: updateError } = await supabase
-      .from("proposal_photos")
-      .update({ position })
-      .eq("id", id);
-    if (updateError) return { error: "No pudimos reordenar las fotos. Probá de nuevo." };
+  // Renumera 0..n-1 en una sola transacción (todo o nada).
+  const { error: reorderError } = await supabase.rpc("reorder_proposal_photos", {
+    p_proposal_id: photo.proposal_id,
+    p_ids: order,
+  });
+  if (reorderError) {
+    return {
+      error:
+        reorderError.code === "P0001"
+          ? reorderError.message
+          : "No pudimos reordenar las fotos. Probá de nuevo.",
+    };
   }
 
   refresh();
@@ -133,31 +133,14 @@ export async function moveProposalPhoto(
 /** Borra una foto. Si era la portada, la portada pasa a la primera foto que quede (o a ninguna). */
 export async function deleteProposalPhoto(photoId: string): Promise<PhotoResult> {
   const { supabase } = await requireAdmin();
-  const photo = await readPhoto(supabase, photoId);
-  if ("error" in photo) return photo;
+  if (typeof photoId !== "string" || !UUID_RE.test(photoId)) return INVALID;
 
-  const { error } = await supabase.from("proposal_photos").delete().eq("id", photoId);
-  if (error) return { error: "No pudimos borrar la foto. Probá de nuevo." };
-  await supabase.storage.from(BUCKET).remove([photo.path]);
-
-  const { data: proposal } = await supabase
-    .from("proposals")
-    .select("cover_photo_path")
-    .eq("id", photo.proposal_id)
-    .single<{ cover_photo_path: string | null }>();
-  if (proposal?.cover_photo_path === photo.path) {
-    const { data: next } = await supabase
-      .from("proposal_photos")
-      .select("path")
-      .eq("proposal_id", photo.proposal_id)
-      .order("position")
-      .limit(1)
-      .maybeSingle<{ path: string }>();
-    await supabase
-      .from("proposals")
-      .update({ cover_photo_path: next?.path ?? null })
-      .eq("id", photo.proposal_id);
+  // Borra la fila y reasigna la portada en una transacción; devuelve la ruta del archivo.
+  const { data: path, error } = await supabase.rpc("delete_proposal_photo", { p_photo_id: photoId });
+  if (error) {
+    return { error: error.code === "P0001" ? error.message : "No pudimos borrar la foto. Probá de nuevo." };
   }
+  await removePhotoFiles(supabase, [path as string]);
 
   refresh();
   return { error: null };

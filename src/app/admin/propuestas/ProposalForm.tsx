@@ -129,7 +129,7 @@ export function DeleteProposal({ id, title }: { id: string; title: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 justify-self-start rounded-[10px] border-2 border-rojo bg-white px-4 font-titulo text-[13px] tracking-wide text-rojo-osc shadow-[-3px_3px_0_var(--color-rojo)] disabled:opacity-55"
+        className="min-h-11 justify-self-start rounded-[10px] border-2 border-rojo bg-white px-4 font-titulo text-[14px] tracking-wide text-rojo-osc shadow-[-3px_3px_0_var(--color-rojo)] disabled:opacity-55"
       >
         Borrar propuesta
       </button>

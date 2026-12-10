@@ -14,7 +14,7 @@ import {
 export type ManagedPhoto = { id: string; url: string; isCover: boolean };
 
 const smallBtn =
-  "min-h-11 min-w-11 rounded-[10px] border-2 border-azul bg-white px-2.5 font-titulo text-[13px] text-azul disabled:opacity-40";
+  "min-h-11 min-w-11 rounded-[10px] border-2 border-azul bg-white px-2.5 font-titulo text-[14px] text-azul disabled:opacity-40";
 
 export function PhotoManager({
   proposalId,
@@ -128,7 +128,7 @@ export function PhotoManager({
                 ) : null}
                 <button
                   type="button"
-                  className="min-h-11 rounded-[10px] border-2 border-rojo bg-white px-2.5 font-titulo text-[13px] text-rojo-osc disabled:opacity-40"
+                  className="min-h-11 rounded-[10px] border-2 border-rojo bg-white px-2.5 font-titulo text-[14px] text-rojo-osc disabled:opacity-40"
                   disabled={busy}
                   onClick={() => {
                     if (window.confirm(`¿Borrar la foto ${i + 1}?`)) {

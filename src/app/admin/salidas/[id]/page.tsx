@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
-import { formatOutingDate } from "@/lib/format";
+import { formatOutingDate, formatPrice } from "@/lib/format";
 import { argentinaNow } from "@/lib/outing-dates";
 import { toArgentinaFields } from "@/lib/outing-form";
 import { hasStarted, OUTING_STATUS_LABEL, statusActions, type OutingStatus } from "@/lib/outings";
@@ -66,7 +66,8 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
       .eq("status", "confirmed"),
     loadFareRows(supabase, id),
   ]);
-  if (outingRes.error || confirmedRes.error) {
+  // Sin tarifas leídas no se muestra el formulario: guardarlo con la lista vacía las borraría.
+  if (outingRes.error || confirmedRes.error || !fares) {
     return (
       <p role="alert" className="rounded-xl bg-[#FBE0DC] px-4 py-3 text-[15px]">
         No pudimos cargar la salida. Recargá la página.
@@ -123,12 +124,34 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
         />
       </section>
 
-      <OutingForm
-        outingId={o.id}
-        proposalId={o.proposal_id}
-        initial={{ ...fields, capacity: String(o.capacity), fares }}
-        confirmed={confirmed}
-      />
+      {o.status === "cancelled" || isPast ? (
+        <section className="grid gap-2">
+          <p className="rounded-xl bg-linea px-4 py-3 text-[15px] text-tinta">
+            {o.status === "cancelled"
+              ? "Está cancelada: no se edita. Para reprogramarla, duplicala a otra fecha."
+              : "Ya pasó: no se edita. Para repetirla, duplicala a otra fecha."}
+          </p>
+          <p className="text-[15px] text-tinta">Cupo: {o.capacity}</p>
+          {fares.length ? (
+            <ul className="grid gap-1 text-[15px] text-tinta">
+              {fares.map((f) => (
+                <li key={f.id}>
+                  {f.name}: {formatPrice(Number(f.price))}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[15px] text-gris">Sin tarifas.</p>
+          )}
+        </section>
+      ) : (
+        <OutingForm
+          outingId={o.id}
+          proposalId={o.proposal_id}
+          initial={{ ...fields, capacity: String(o.capacity), fares }}
+          confirmed={confirmed}
+        />
+      )}
 
       <section id="duplicar" className="mt-8 scroll-mt-4 border-t-2 border-linea pt-5">
         <h2 className="mb-2 font-titulo text-lg text-azul">Duplicar</h2>

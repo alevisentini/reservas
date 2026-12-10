@@ -18,7 +18,7 @@ export function AdminShell({ active, children }: { active: AdminTab; children: R
           <form action={signOut}>
             <button
               type="submit"
-              className="min-h-11 rounded-full border-2 border-crema px-3 font-titulo text-[13px] tracking-wide text-crema"
+              className="min-h-11 rounded-full border-2 border-crema px-3 font-titulo text-[14px] tracking-wide text-crema"
             >
               Salir
             </button>
@@ -35,7 +35,7 @@ export function AdminShell({ active, children }: { active: AdminTab; children: R
                 href={t.href}
                 aria-current={current ? "page" : undefined}
                 className={
-                  "flex min-h-11 items-center rounded-full border-2 border-azul px-4 font-titulo text-[13px] tracking-wide " +
+                  "flex min-h-11 items-center rounded-full border-2 border-azul px-4 font-titulo text-[14px] tracking-wide " +
                   (current ? "bg-azul text-crema" : "bg-white text-azul")
                 }
               >

@@ -48,7 +48,7 @@ export function OutingStatusActions({
                 type="submit"
                 disabled={pending}
                 className={
-                  "min-h-11 rounded-[10px] border-2 px-3.5 font-titulo text-[13px] tracking-wide disabled:opacity-55 " +
+                  "min-h-11 rounded-[10px] border-2 px-3.5 font-titulo text-[14px] tracking-wide disabled:opacity-55 " +
                   (danger
                     ? "border-rojo bg-white text-rojo-osc shadow-[-3px_3px_0_var(--color-rojo)]"
                     : "border-azul bg-white text-azul shadow-[-3px_3px_0_var(--color-azul)]")

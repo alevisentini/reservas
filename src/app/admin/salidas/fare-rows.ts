@@ -4,14 +4,22 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 /** Tarifa como la muestra el formulario: precio como texto y cuántos participantes ya la eligieron. */
 export type FareRow = { id?: string; name: string; price: string; used: number };
 
-export async function loadFareRows(supabase: SupabaseClient, outingId: string): Promise<FareRow[]> {
-  const { data } = await supabase
+/**
+ * Tarifas de una salida. Devuelve null si la lectura falla: nunca una lista vacía en ese caso,
+ * porque guardar el formulario con la lista vacía borraría las tarifas reales.
+ */
+export async function loadFareRows(
+  supabase: SupabaseClient,
+  outingId: string,
+): Promise<FareRow[] | null> {
+  const { data, error } = await supabase
     .from("fares")
     .select("id, name, price, position, participants(count)")
     .eq("outing_id", outingId)
     .order("position");
+  if (error || !data) return null;
   return (
-    (data ?? []) as unknown as {
+    data as unknown as {
       id: string;
       name: string;
       price: number;

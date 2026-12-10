@@ -9,6 +9,7 @@ import {
   type ProposalErrors,
   type ProposalInput,
 } from "@/lib/proposals";
+import { removePhotoFiles } from "./photo-storage";
 
 export type ProposalFormState = {
   values: ProposalInput;
@@ -86,17 +87,22 @@ export async function deleteProposal(_prev: DeleteState, formData: FormData): Pr
     return { error: "Esta propuesta tiene salidas: no se puede borrar. Podés cancelar sus salidas." };
   }
 
-  const { data: photos } = await supabase
+  // Sin la lista de fotos no se borra: los archivos quedarían huérfanos en el bucket público.
+  const { data: photos, error: photosError } = await supabase
     .from("proposal_photos")
     .select("path")
     .eq("proposal_id", id);
+  if (photosError || !photos) return { error: "No pudimos revisar las fotos. Probá de nuevo." };
 
-  const { error } = await supabase.from("proposals").delete().eq("id", id);
+  const { data: deleted, error } = await supabase.from("proposals").delete().eq("id", id).select("id");
   if (error) return { error: "No pudimos borrar la propuesta. Probá de nuevo." };
+  if (!deleted?.length) return { error: "La propuesta ya no existe." };
 
   // Las filas de fotos se borran en cascada; los archivos hay que sacarlos del bucket.
-  const paths = (photos ?? []).map((p) => p.path as string);
-  if (paths.length) await supabase.storage.from("photos").remove(paths);
+  await removePhotoFiles(
+    supabase,
+    photos.map((p) => p.path as string),
+  );
 
   redirect("/admin/propuestas");
 }

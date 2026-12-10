@@ -1,22 +1,30 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { formatPrice } from "@/lib/format";
 import { MAX_FARES, parsePrice } from "@/lib/outing-form";
 import { deleteOuting, saveOuting, type DeleteOutingState, type OutingFormState } from "./actions";
 import type { FareRow } from "./fare-rows";
 
 type Row = FareRow & { key: string; originalPrice?: string };
+type RowError = { name?: string; price?: string };
 
 const inputClass =
   "min-h-11 w-full rounded-[10px] border-2 border-linea bg-white px-3 py-2 text-base focus:border-celeste focus:outline-none aria-[invalid=true]:border-rojo";
 const labelClass = "text-[14px] font-semibold text-gris";
 const smallBtn =
-  "min-h-11 min-w-11 rounded-[10px] border-2 border-azul bg-white px-2.5 font-titulo text-[13px] text-azul disabled:opacity-40";
+  "min-h-11 min-w-11 rounded-[10px] border-2 border-azul bg-white px-2.5 font-titulo text-[14px] text-azul disabled:opacity-40";
 
-let nextKey = 0;
+/**
+ * Claves estables entre servidor y navegador: las tarifas guardadas usan su id; las nuevas,
+ * un contador propio del componente (no uno global, que en el servidor sigue contando entre pedidos).
+ */
 const toRows = (fares: FareRow[]): Row[] =>
-  fares.map((f) => ({ ...f, key: `k${nextKey++}`, originalPrice: f.id ? f.price : undefined }));
+  fares.map((f, i) => ({
+    ...f,
+    key: f.id ?? `i${i}`,
+    originalPrice: f.id ? f.price : undefined,
+  }));
 
 export function OutingForm({
   outingId,
@@ -34,21 +42,32 @@ export function OutingForm({
     error: null,
     saved: false,
     fares: null,
+    needsReload: false,
   });
   const [date, setDate] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
   const [capacity, setCapacity] = useState(initial.capacity);
   const [rows, setRows] = useState<Row[]>(() => toRows(initial.fares));
+  const newKey = useRef(0);
+  // Errores de cada tarifa por su clave: si después se mueve o quita una fila, siguen en la suya.
+  const [rowErrors, setRowErrors] = useState<Record<string, RowError>>({});
 
   // Al guardar, las tarifas nuevas reciben id en la base: el formulario se pone al día.
   const [seenState, setSeenState] = useState(state);
   if (state !== seenState) {
     setSeenState(state);
     if (state.fares) setRows(toRows(state.fares));
+    const byIndex = state.errors.fareRows ?? {};
+    setRowErrors(
+      Object.fromEntries(
+        Object.entries(byIndex).flatMap(([i, e]) => (rows[Number(i)] ? [[rows[Number(i)].key, e]] : [])),
+      ),
+    );
   }
 
   const id = useId();
   const errors = state.errors;
+  const dateChanged = date !== initial.date || time !== initial.time;
   const update = (key: string, patch: Partial<Row>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const move = (i: number, d: -1 | 1) =>
@@ -98,6 +117,12 @@ export function OutingForm({
           />
         </div>
         <p className="col-span-2 text-[14px] text-gris">Hora de Argentina.</p>
+        {outingId && confirmed > 0 && dateChanged ? (
+          <p className="col-span-2 rounded-lg bg-[#FFF0C2] px-3 py-2 text-[14px] text-[#7A5300]">
+            Hay {confirmed} {confirmed === 1 ? "lugar confirmado" : "lugares confirmados"}: si cambiás
+            la fecha o la hora, avisales. El cambio queda registrado.
+          </p>
+        ) : null}
         {errors.date || errors.time ? (
           <p className="col-span-2 text-[14px] font-medium text-rojo-osc">{errors.date ?? errors.time}</p>
         ) : null}
@@ -138,9 +163,10 @@ export function OutingForm({
         </p>
 
         {rows.map((r, i) => {
-          const rowErr = errors.fareRows?.[i];
+          const rowErr = rowErrors[r.key];
           const price = parsePrice(r.price);
-          const priceChanged = r.originalPrice !== undefined && r.price !== r.originalPrice;
+          const priceChanged =
+            r.originalPrice !== undefined && price !== parsePrice(r.originalPrice);
           return (
             <div key={r.key} className="grid gap-2 rounded-[14px] border-2 border-linea bg-white p-3">
               <div className="grid grid-cols-[1fr_8.5rem] gap-2">
@@ -211,7 +237,7 @@ export function OutingForm({
                 </button>
                 <button
                   type="button"
-                  className="min-h-11 rounded-[10px] border-2 border-rojo bg-white px-2.5 font-titulo text-[13px] text-rojo-osc disabled:opacity-40"
+                  className="min-h-11 rounded-[10px] border-2 border-rojo bg-white px-2.5 font-titulo text-[14px] text-rojo-osc disabled:opacity-40"
                   disabled={r.used > 0}
                   onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
                 >
@@ -235,7 +261,10 @@ export function OutingForm({
           <button
             type="button"
             onClick={() =>
-              setRows((rs) => [...rs, { key: `k${nextKey++}`, name: "", price: "", used: 0 }])
+              setRows((rs) => [
+                ...rs,
+                { key: `n${newKey.current++}`, name: "", price: "", used: 0 },
+              ])
             }
             className="min-h-11 justify-self-start rounded-xl border-[2.5px] border-dashed border-azul bg-white px-4 font-titulo text-[14px] text-azul"
           >
@@ -249,14 +278,14 @@ export function OutingForm({
           <p role="alert" className="rounded-xl bg-[#FBE0DC] px-4 py-3 text-[15px] text-rojo-osc">
             {state.error}
           </p>
-        ) : state.saved && !pending ? (
+        ) : state.saved && !pending && !state.needsReload ? (
           <p className="rounded-xl bg-[#DDF1E5] px-4 py-3 text-[15px] text-ok">Cambios guardados.</p>
         ) : null}
       </div>
 
       <button
         type="submit"
-        disabled={pending}
+        disabled={pending || state.needsReload}
         className="min-h-11 justify-self-start rounded-xl border-[2.5px] border-azul bg-rojo px-5 font-titulo text-[15px] tracking-wide text-crema shadow-[-4px_4px_0_var(--color-azul)] disabled:opacity-55"
       >
         {pending ? "Guardando…" : outingId ? "Guardar cambios" : "Crear salida"}
@@ -281,7 +310,7 @@ export function DeleteOuting({ outingId, label }: { outingId: string; label: str
       <button
         type="submit"
         disabled={pending}
-        className="min-h-11 justify-self-start rounded-[10px] border-2 border-rojo bg-white px-4 font-titulo text-[13px] tracking-wide text-rojo-osc shadow-[-3px_3px_0_var(--color-rojo)] disabled:opacity-55"
+        className="min-h-11 justify-self-start rounded-[10px] border-2 border-rojo bg-white px-4 font-titulo text-[14px] tracking-wide text-rojo-osc shadow-[-3px_3px_0_var(--color-rojo)] disabled:opacity-55"
       >
         Borrar salida
       </button>

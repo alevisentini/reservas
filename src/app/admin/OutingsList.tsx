@@ -13,7 +13,7 @@ const PILL: Record<OutingStatus, string> = {
 };
 
 const linkBtn =
-  "inline-flex min-h-11 items-center rounded-[10px] border-2 border-azul bg-white px-3.5 font-titulo text-[13px] tracking-wide text-azul shadow-[-3px_3px_0_var(--color-azul)]";
+  "inline-flex min-h-11 items-center rounded-[10px] border-2 border-azul bg-white px-3.5 font-titulo text-[14px] tracking-wide text-azul shadow-[-3px_3px_0_var(--color-azul)]";
 
 export async function OutingsList() {
   const { supabase } = await requireAdmin();

@@ -47,7 +47,10 @@ export async function changeOutingStatus(
     .eq("id", outingId)
     .eq("status", outing.status)
     .select("id");
-  if (error) return { error: "No pudimos guardar el cambio. Probá de nuevo." };
+  if (error) {
+    // P0001: regla de la base (publicar sin tarifas o con fecha pasada); el mensaje es para el admin.
+    return { error: error.code === "P0001" ? error.message : "No pudimos guardar el cambio. Probá de nuevo." };
+  }
   if (!updated?.length) {
     return { error: "La salida cambió mientras tanto. Recargá la página y revisala." };
   }

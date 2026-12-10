@@ -6,12 +6,16 @@ import {
   toArgentinaInstant,
 } from "../../src/lib/outing-form";
 
+// 10/12/2026 12:00 en Argentina.
+const NOW = new Date("2026-12-10T12:00:00-03:00").getTime();
+
 const form = (over: Partial<Record<"date" | "time" | "capacity" | "fares", unknown>> = {}) =>
   parseOutingForm({
     date: "2027-03-20",
     time: "21:00",
     capacity: "30",
     fares: JSON.stringify([{ name: "Adulto", price: "7.000" }]),
+    now: NOW,
     ...over,
   });
 
@@ -26,6 +30,15 @@ describe("precio", () => {
     expect(parsePrice("-100")).toBeNull();
     expect(parsePrice("gratis")).toBeNull();
     expect(parsePrice("")).toBeNull();
+  });
+  it("el punto solo vale como separador de miles", () => {
+    expect(parsePrice("1.234.567")).toBe(1234567);
+    expect(parsePrice("4.5")).toBeNull();
+    expect(parsePrice("7.5")).toBeNull();
+    expect(parsePrice("4500.50")).toBeNull();
+    expect(parsePrice("1.2.3")).toBeNull();
+    expect(parsePrice("45.00")).toBeNull();
+    expect(parsePrice(".500")).toBeNull();
   });
 });
 
@@ -78,6 +91,12 @@ describe("formulario de salida", () => {
     }
     expect(form({ capacity: "10001" }).ok).toBe(false);
     expect(form({ capacity: "12.5" }).ok).toBe(false);
+  });
+
+  it("no acepta una fecha y hora que ya pasaron", () => {
+    const r = form({ date: "2026-12-10", time: "11:00" });
+    expect(!r.ok && r.errors.date).toMatch(/ya pasó/);
+    expect(form({ date: "2026-12-10", time: "13:00" }).ok).toBe(true);
   });
 
   it("marca la fila de la tarifa con error", () => {
