@@ -103,6 +103,11 @@ Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáti
 - **Publicar exige tarifas:** una salida sin tarifas no se puede publicar.
 - **Tarifas mixtas (pago o no):** se decide por el total de la reserva. Total $0: sin pago ni comprobante, queda pendiente y el admin la aprueba (como una salida gratuita). Total mayor a $0: pago por transferencia y comprobante.
 - **Precio $0 en pantalla:** nunca se muestra "$0"; se muestra la leyenda "Gratuita".
+- **Cambiar la fecha con reservas confirmadas:** se permite (por ejemplo, postergar por lluvia). Se avisa al admin que tiene que avisarles, y el cambio queda registrado con quién y cuándo.
+- **Salidas canceladas o pasadas:** no se editan (fecha, cupo ni tarifas). Para reprogramar o repetir, se duplican.
+- **Fechas pasadas:** no se puede guardar una salida ni crear copias con fecha u hora ya pasadas.
+- **Formato de precio:** pesos enteros. El punto solo vale como separador de miles (`7.000`); "4.5" o "4500,50" se rechazan.
+- **Duplicar:** las copias nacen en borrador, con el mismo cupo y tarifas, hasta 60 por vez. Si una fecha coincide con otra salida de la misma propuesta, se avisa sin bloquear.
 
 ## 10. Decisiones pendientes (para el Chimi)
 
