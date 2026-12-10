@@ -98,6 +98,9 @@ Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáti
 - **Tarifas con reservas:** una tarifa que ya eligió algún participante no se puede borrar. Su precio sí se puede cambiar, con un aviso de que no recalcula el monto de las reservas existentes.
 - **Cancelar una salida con reservas:** solo cambia el estado de la salida y la saca de la cartelera. Cada reserva la gestiona el admin a mano (fase 4). Las devoluciones se hacen fuera de la app.
 - **Borrar:** solo se pueden borrar propuestas y salidas en borrador y sin reservas. El resto se cancela.
+- **Cancelada es final:** una salida cancelada no se reactiva. Para reprogramarla, se duplica.
+- **Salidas pasadas:** no se pueden publicar ni reabrir; solo cancelar.
+- **Publicar exige tarifas:** una salida sin tarifas no se puede publicar.
 
 ## 10. Decisiones pendientes (para el Chimi)
 

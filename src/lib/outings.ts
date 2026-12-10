@@ -18,18 +18,29 @@ export type StatusAction = { to: OutingStatus; label: string };
  * - Borrador → Publicar. Publicada → Cerrar (no toma reservas nuevas). Cerrada → Reabrir.
  * - Cancelar desde cualquier estado salvo cancelada. Cancelada es final: para reprogramar, se duplica.
  * - Una salida que ya pasó no se publica ni se reabre.
+ * - Sin tarifas no se publica ni se reabre: nadie podría reservar.
  */
-export function statusActions(status: OutingStatus, isPast: boolean): StatusAction[] {
+export function statusActions(
+  status: OutingStatus,
+  isPast: boolean,
+  hasFares: boolean,
+): StatusAction[] {
+  const canPublish = !isPast && hasFares;
   const actions: StatusAction[] = [];
-  if (status === "draft" && !isPast) actions.push({ to: "published", label: "Publicar" });
+  if (status === "draft" && canPublish) actions.push({ to: "published", label: "Publicar" });
   if (status === "published") actions.push({ to: "closed", label: "Cerrar" });
-  if (status === "closed" && !isPast) actions.push({ to: "published", label: "Reabrir" });
+  if (status === "closed" && canPublish) actions.push({ to: "published", label: "Reabrir" });
   if (status !== "cancelled") actions.push({ to: "cancelled", label: "Cancelar" });
   return actions;
 }
 
-export function canTransition(from: OutingStatus, to: OutingStatus, isPast: boolean): boolean {
-  return statusActions(from, isPast).some((a) => a.to === to);
+export function canTransition(
+  from: OutingStatus,
+  to: OutingStatus,
+  isPast: boolean,
+  hasFares: boolean,
+): boolean {
+  return statusActions(from, isPast, hasFares).some((a) => a.to === to);
 }
 
 export function isOutingStatus(value: unknown): value is OutingStatus {

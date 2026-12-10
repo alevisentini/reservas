@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { canTransition, statusActions } from "../../src/lib/outings";
+import { canTransition, statusActions, type OutingStatus } from "../../src/lib/outings";
 import { formatOutingDate } from "../../src/lib/format";
 
-const targets = (status: Parameters<typeof statusActions>[0], isPast = false) =>
-  statusActions(status, isPast).map((a) => a.to);
+const targets = (status: OutingStatus, { isPast = false, hasFares = true } = {}) =>
+  statusActions(status, isPast, hasFares).map((a) => a.to);
 
 describe("acciones de estado de una salida", () => {
   it("borrador: publicar o cancelar", () => {
@@ -20,18 +20,25 @@ describe("acciones de estado de una salida", () => {
 
   it("cancelada es final", () => {
     expect(targets("cancelled")).toEqual([]);
-    expect(canTransition("cancelled", "published", false)).toBe(false);
+    expect(canTransition("cancelled", "published", false, true)).toBe(false);
   });
 
   it("una salida pasada no se publica ni se reabre", () => {
-    expect(targets("draft", true)).toEqual(["cancelled"]);
-    expect(targets("closed", true)).toEqual(["cancelled"]);
-    expect(canTransition("draft", "published", true)).toBe(false);
+    expect(targets("draft", { isPast: true })).toEqual(["cancelled"]);
+    expect(targets("closed", { isPast: true })).toEqual(["cancelled"]);
+    expect(canTransition("draft", "published", true, true)).toBe(false);
+  });
+
+  it("sin tarifas no se publica ni se reabre", () => {
+    expect(targets("draft", { hasFares: false })).toEqual(["cancelled"]);
+    expect(targets("closed", { hasFares: false })).toEqual(["cancelled"]);
+    expect(targets("published", { hasFares: false })).toEqual(["closed", "cancelled"]);
+    expect(canTransition("draft", "published", false, false)).toBe(false);
   });
 
   it("no permite saltos que no están en la lista", () => {
-    expect(canTransition("draft", "closed", false)).toBe(false);
-    expect(canTransition("published", "draft", false)).toBe(false);
+    expect(canTransition("draft", "closed", false, true)).toBe(false);
+    expect(canTransition("published", "draft", false, true)).toBe(false);
   });
 });
 

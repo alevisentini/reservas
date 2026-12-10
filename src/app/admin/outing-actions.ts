@@ -26,14 +26,18 @@ export async function changeOutingStatus(
 
   const { data: outing, error: readError } = await supabase
     .from("outings")
-    .select("status, starts_at")
+    .select("status, starts_at, fares(count)")
     .eq("id", outingId)
-    .maybeSingle<{ status: OutingStatus; starts_at: string }>();
+    .maybeSingle<{ status: OutingStatus; starts_at: string; fares: { count: number }[] }>();
   if (readError) return { error: "No pudimos leer la salida. Probá de nuevo." };
   if (!outing) return { error: "La salida ya no existe." };
 
   const isPast = new Date(outing.starts_at).getTime() < Date.now();
-  if (!canTransition(outing.status, to, isPast)) {
+  const hasFares = (outing.fares[0]?.count ?? 0) > 0;
+  if (to === "published" && !hasFares) {
+    return { error: "Cargá al menos una tarifa antes de publicar la salida." };
+  }
+  if (!canTransition(outing.status, to, isPast, hasFares)) {
     return { error: "Ese cambio no se puede hacer con el estado actual de la salida." };
   }
 

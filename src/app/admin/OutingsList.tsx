@@ -97,7 +97,7 @@ function OutingItem({ outing: o }: { outing: AdminOuting }) {
         </div>
         <OutingStatusActions
           outingId={o.id}
-          actions={statusActions(o.status, o.isPast)}
+          actions={statusActions(o.status, o.isPast, o.fareCount > 0)}
           label={`${o.title} (${date})`}
           confirmed={o.confirmed}
         />
