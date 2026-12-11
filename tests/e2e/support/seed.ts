@@ -1,5 +1,6 @@
 // Datos de partida para los smoke tests, cargados directo en la base local.
 // Así cada test prueba su flujo sin depender de otro. Todo lleva el prefijo E2E (se borra al final).
+import { createHash, randomBytes } from "node:crypto";
 import { toArgentinaFields } from "../../../src/lib/outing-form";
 import { E2E_PREFIX, service } from "./env";
 
@@ -61,14 +62,19 @@ export async function seedPublicOuting(
 
 let dniSeq = 40_000_000 + Math.floor(Math.random() * 1_000_000);
 
-/** Reserva cargada directo (p. ej. confirmadas, para que la salida quede casi llena). */
+/**
+ * Reserva cargada directo (p. ej. confirmadas, para que la salida quede casi llena).
+ * Devuelve su id y su código secreto (el que iría en la cookie de /reserva/<id>).
+ */
 export async function seedBooking(
   outingId: string,
   fareId: string,
   people: number,
-  status: "pending" | "confirmed" = "confirmed",
-): Promise<void> {
+  status: "pending" | "confirmed" | "rejected" | "cancelled" = "confirmed",
+  extra: { totalAmount?: number; rejectionReason?: string; receiptPath?: string; names?: string[] } = {},
+): Promise<{ id: string; token: string }> {
   const db = service();
+  const token = randomBytes(32).toString("hex");
   const { data, error } = await db
     .from("bookings")
     .insert({
@@ -76,21 +82,24 @@ export async function seedBooking(
       contact_name: `${E2E_PREFIX}contacto`,
       contact_phone: "3425000000",
       status,
-      total_amount: 0,
-      access_token_hash: "e2e",
+      total_amount: extra.totalAmount ?? 0,
+      rejection_reason: extra.rejectionReason ?? null,
+      receipt_path: extra.receiptPath ?? null,
+      access_token_hash: createHash("sha256").update(token).digest("hex"),
     })
     .select("id")
     .single();
   if (error) throw error;
   const rows = Array.from({ length: people }, (_, i) => ({
     booking_id: data.id,
-    full_name: `P${i}`,
+    full_name: extra.names?.[i] ?? `P${i}`,
     dni: String(dniSeq++),
     fare_id: fareId,
     birth_date: "1990-01-01",
   }));
   const { error: pError } = await db.from("participants").insert(rows);
   if (pError) throw pError;
+  return { id: data.id, token };
 }
 
 /** Abre o cierra las reservas del público (app_config.bookings_enabled) en la base local. */

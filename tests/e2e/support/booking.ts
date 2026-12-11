@@ -53,10 +53,25 @@ export const acceptPrivacy = (page: Page) =>
 
 export const submit = (page: Page) => page.getByRole("button", { name: "Enviar reserva" }).click();
 
-/** Después de enviar bien: la URL de la reserva. Devuelve su id. */
+/** Después de enviar bien: la página de la reserva recibida. Devuelve su id. */
 export async function expectBookingCreated(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/reserva\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Recibimos tu reserva" })).toBeVisible();
   return page.url().split("/").pop()!;
+}
+
+/** Deja en el navegador la cookie de una reserva, como si se hubiera hecho desde ahí. */
+export async function giveBookingCookie(page: Page, bookingId: string, token: string): Promise<void> {
+  await page.context().addCookies([
+    {
+      name: "chimi_reserva",
+      value: token,
+      domain: "localhost",
+      path: `/reserva/${bookingId}`,
+      httpOnly: true,
+      sameSite: "Lax",
+    },
+  ]);
 }
 
 export type StoredBooking = {

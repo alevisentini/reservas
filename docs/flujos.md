@@ -37,7 +37,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/` | Portada y cartelera de próximas salidas (una tarjeta por propuesta) | Público |
 | `/propuestas/[id]` | Detalle de una propuesta con sus próximas fechas | Público |
 | `/reservar/[id de la salida]` | Formulario de reserva | Público |
-| `/reserva/[id de la reserva]` | Reserva recibida (paso 6 de la fase 3; pago en la fase 4) | Quien reservó |
+| `/reserva/[id de la reserva]` | Reserva recibida: resumen y estado (el pago llega en la fase 4) | Quien reservó (cookie con el código de la reserva) |
 | `/admin/login` | Ingreso al panel | Público |
 | `/admin` | Panel, solapa **Salidas**: lista de salidas | Admin |
 | `/admin/propuestas` | Panel, solapa **Propuestas**: lista de propuestas | Admin |
@@ -266,7 +266,9 @@ Errores (debajo de cada campo; el foco va al primero y el error se va al corregi
 
 Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscripción cerrada, o salida en borrador, cancelada, que ya empezó o inexistente ("Esta salida ya no está disponible").
 
-**Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
+**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Comprobante en revisión", "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días); en otro, o con un id que no existe: "No encontramos esta reserva".
+
+**Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 
 ### P4. Pagar y subir el comprobante ⏳ fase 4 · Smoke
 Resumen, monto total, alias y titular con botón para copiar el alias, y carga del comprobante (imagen o PDF).

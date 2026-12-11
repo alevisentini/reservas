@@ -213,7 +213,7 @@ El pedido de lugares de una persona de contacto para una salida.
 | `status` | `booking_status` | default `pending` | |
 | `total_amount` | integer | ≥ 0 | Total en pesos al momento de reservar. `0` = sin pago ni comprobante. |
 | `guardian_dni` | text | opcional, 7 u 8 dígitos | DNI del adulto responsable cuando hay menores. |
-| `access_token_hash` | text | obligatorio | Hash del código secreto que recibe quien reserva para subir el comprobante. El código en sí no se guarda. |
+| `access_token_hash` | text | obligatorio | Hash del código secreto que recibe quien reserva para ver su reserva y subir el comprobante. El código en sí no se guarda. |
 | `receipt_path` | text | opcional, ≤ 300 | Ruta del comprobante en el bucket privado `receipts`. |
 | `receipt_uploaded_at` | timestamptz | opcional | Cuándo llegó el comprobante (orden de la bandeja del admin). |
 | `operation_number` | text | opcional, 1 a 60, **único** | Número de operación de la transferencia. No se puede repetir entre reservas. |
@@ -288,6 +288,7 @@ Las funciones del admin son `security invoker`: corren con los permisos de quien
 | `outing_availability()` → (outing_id, capacity, confirmed, available) | público y admin | Cupo de cada salida publicada o cerrada: total, confirmados y disponibles. **Solo conteos, nunca datos de personas.** Es `security definer` porque el público no puede leer reservas. Es la única fórmula de cupo: la usan `upcoming_outings` y `create_booking`. |
 | `upcoming_outings(p_proposal_id?)` → (outing_id, proposal_id, starts_at, status, available, bookable) | público y admin | Próximas salidas de la cartelera: publicadas o cerradas, con fecha futura, ordenadas por fecha; opcionalmente de una sola propuesta. `bookable` = publicada y con lugar (la misma regla que aplica `create_booking`; el interruptor general se lee aparte en `app_config`). Solo conteos. |
 | `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, access_token, total_amount}`. |
+| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, si llegó el comprobante, el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas. **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
 | `outing_confirmed_counts()` → (outing_id, confirmed) | admin | Participantes confirmados por salida, para el panel. |
 | `save_outing(p_outing_id, p_proposal_id, p_starts_at, p_capacity, p_fares)` → uuid | admin | Crea (`p_outing_id` nulo, nace en borrador) o edita una salida **con sus tarifas** en una transacción. `p_fares` es un JSON `[{id?, name, price}]` en orden. Ver "Reglas de `save_outing`" abajo. |
 | `duplicate_outing(p_outing_id, p_starts_at[])` → setof uuid | admin | Copia una salida con sus tarifas a 1–60 fechas, todo o nada. Rechaza fechas vacías o repetidas. Las copias nacen en borrador y sin reservas. Las fechas pasadas las filtra la app antes de llamarla. |
@@ -321,7 +322,7 @@ Es `security definer`: el público no tiene permisos sobre `bookings` ni `partic
 Además:
 - **Menor** = no cumplió 18 años el día de la salida, con la fecha de Argentina (una salida a las 23:30 del 15/06 es el 16/06 en UTC, pero cuenta el 15/06). Quien nació un 29/02 cumple los 18 el 28/02 si ese año no es bisiesto.
 - **Total:** la suma de los precios de las tarifas en la base. El navegador no manda precios.
-- **Código secreto:** 32 bytes aleatorios en hexadecimal (64 caracteres). Se devuelve una sola vez; en la base queda solo su hash SHA-256 (`access_token_hash`). Lo necesitará quien reservó para subir el comprobante (fase 4).
+- **Código secreto:** 32 bytes aleatorios en hexadecimal (64 caracteres). Se devuelve una sola vez; en la base queda solo su hash SHA-256 (`access_token_hash`). La app lo guarda en una cookie httpOnly limitada a `/reserva/<id>`; con él quien reservó ve su reserva (`booking_summary`) y, en la fase 4, sube el comprobante.
 - **Todo o nada:** si algo falla, no queda ni la reserva ni ningún participante.
 
 **Prevista (todavía no existe)**
@@ -398,3 +399,4 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | `20261210020000_save_outing.sql` | Trigger de cupo y primera versión de `save_outing`. |
 | `20261210030000_review_fixes.sql` | `outing_audit` y sus triggers, trigger de publicar, `save_outing` con las reglas nuevas, `outing_confirmed_counts`, funciones de fotos. |
 | `20261210040000_public_bookings.sql` | Interruptor `app_config.bookings_enabled`, `upcoming_outings`, `create_booking` (fase 3). |
+| `20261211000000_booking_summary.sql` | `booking_summary` (fase 3). |
