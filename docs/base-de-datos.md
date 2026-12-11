@@ -410,7 +410,7 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 - Que una salida cancelada no vuelva a publicada o cerrada lo controla solo la app. Un admin con sesión que llamara a la API directo podría hacerlo, siempre que la salida tenga tarifas y fecha futura. El impacto es bajo, porque solo el admin escribe en `outings`. Si hace falta, se cierra con un trigger de transiciones de estado.
 - El cupo se controla al confirmar. Un admin que llamara a la API directo podría sumar participantes a una reserva ya confirmada, o insertar una reserva que nace confirmada, sin ese control. La app no lo hace, y solo el admin escribe en esas tablas.
 
-**Límite de filas de la API.** La cartelera lee las tarifas de todas las salidas próximas en una sola consulta, y la API de Supabase corta las respuestas en 1000 filas. Con más de 1000 tarifas en salidas próximas, el "desde $X" de alguna tarjeta podría salir mal. Hoy estamos muy lejos. Si se acerca, conviene calcular el precio mínimo por salida en `upcoming_outings`.
+**Límite de filas de la API.** La API de Supabase corta cada respuesta en 1000 filas. La cartelera lee todas las salidas próximas, sus propuestas y sus tarifas, así que las pide por páginas de 1000 con un orden estable (`src/lib/fetch-all.ts`), hasta 50 páginas. Antes las pedía de una vez y, con más de 1000 tarifas en salidas próximas, a algunas tarjetas les faltaba el precio (pasó en la base local, llena de salidas de los tests). Cualquier lista nueva que pueda pasar de 1000 filas tiene que usar `fetchAll`.
 
 ## Migraciones
 
