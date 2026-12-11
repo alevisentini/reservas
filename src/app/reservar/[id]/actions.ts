@@ -1,17 +1,20 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { BOOKING_COOKIE, BOOKING_COOKIE_DAYS, bookingPath } from "@/lib/booking-cookie";
+import { PUBLIC_ERROR_CODE } from "@/lib/booking-errors";
 import { draftFromUnknown, parseBooking, type BookingErrors } from "@/lib/booking-form";
 import { createPublicClient } from "@/lib/supabase/public";
 import { loadBookableOuting } from "./booking-data";
 
-export type BookingState = { errors: BookingErrors; formError?: string } | null;
+/** bookingId: la reserva se creó; el formulario navega a su página. */
+export type BookingState = { errors: BookingErrors; formError?: string; bookingId?: string } | null;
 
 /**
  * Crea la reserva. Valida acá (errores por campo) y create_booking vuelve a validar en la base.
  * El código secreto queda en la cookie de la reserva (ver booking-cookie.ts), no en la URL.
+ * No redirige: devuelve el id y el formulario navega, así sabe que ya se envió (si se vuelve
+ * atrás, no se muestra el formulario lleno para mandarlo otra vez).
  */
 export async function createBooking(
   outingId: string,
@@ -49,6 +52,13 @@ export async function createBooking(
     maxParticipants: outing.maxParticipants,
   });
   if (!parsed.ok) {
+    // Una tarifa que ya no existe: el admin cambió las tarifas con el formulario abierto.
+    if (Object.keys(parsed.errors).some((k) => k.endsWith(".fareId"))) {
+      return {
+        errors: {},
+        formError: "Cambiaron las tarifas de esta salida. Recargá la página para ver las actuales.",
+      };
+    }
     return { errors: parsed.errors, formError: "Revisá los datos marcados en rojo." };
   }
   const d = parsed.data;
@@ -60,10 +70,11 @@ export async function createBooking(
     p_contact_email: d.contactEmail,
     p_participants: d.participants,
     p_guardian_dni: d.guardianDni,
+    p_consent: draft.consent,
   });
   if (error) {
-    // 22023: validación de la base, con un mensaje pensado para mostrarse tal cual.
-    if (error.code === "22023") return { errors: {}, formError: error.message };
+    // Código propio de create_booking: mensaje escrito para mostrarse tal cual.
+    if (error.code === PUBLIC_ERROR_CODE) return { errors: {}, formError: error.message };
     console.error("create_booking falló", error.code);
     return { errors: {}, formError: "No pudimos enviar la reserva. Probá de nuevo en un ratito." };
   }
@@ -76,5 +87,5 @@ export async function createBooking(
     path: bookingPath(result.booking_id),
     maxAge: BOOKING_COOKIE_DAYS * 24 * 60 * 60,
   });
-  redirect(bookingPath(result.booking_id));
+  return { errors: {}, bookingId: result.booking_id };
 }

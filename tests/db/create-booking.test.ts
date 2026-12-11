@@ -83,7 +83,13 @@ const adult = (fareId: string, extra: Partial<Participant> = {}): Participant =>
 function book(
   outingId: string,
   participants: unknown,
-  extra: { phone?: string; email?: string | null; guardian?: string | null; name?: string } = {},
+  extra: {
+    phone?: string;
+    email?: string | null;
+    guardian?: string | null;
+    name?: string;
+    consent?: boolean | null;
+  } = {},
 ) {
   return anon.rpc("create_booking", {
     p_outing_id: outingId,
@@ -92,13 +98,15 @@ function book(
     p_contact_email: extra.email ?? null,
     p_participants: participants,
     p_guardian_dni: extra.guardian ?? null,
+    p_consent: extra.consent === undefined ? true : extra.consent,
   });
 }
 
 async function expectRejected(promise: ReturnType<typeof book>, message: RegExp) {
   const { data, error } = await promise;
   expect(data).toBeNull();
-  expect(error?.code).toBe("22023");
+  // Código propio: la app muestra estos mensajes tal cual (ver src/lib/booking-errors.ts).
+  expect(error?.code).toBe("CH001");
   expect(error?.message).toMatch(message);
 }
 
@@ -107,13 +115,17 @@ const setBookingsEnabled = async (value: boolean) => {
   if (error) throw error;
 };
 
+// Las reservas del público quedan como estaban antes de los tests.
+let enabledBefore = false;
+
 beforeAll(async () => {
+  const { data } = await service.from("app_config").select("bookings_enabled").eq("id", 1).single();
+  enabledBefore = data?.bookings_enabled === true;
   proposalId = (await insertOne<{ id: string }>("proposals", { title: "Reservas públicas" })).id;
   await setBookingsEnabled(true);
 });
 
-// La base local queda como en producción: reservas cerradas.
-afterAll(() => setBookingsEnabled(false));
+afterAll(() => setBookingsEnabled(enabledBefore));
 
 describe("interruptor de reservas", () => {
   it("con las reservas cerradas, create_booking rechaza", async () => {
@@ -305,6 +317,53 @@ describe("create_booking: datos", () => {
       book(o.id, [adult(o.adult, { dni: "30123456" }), adult(o.adult, { dni: "30123456" })]),
       /DNI 30123456 está repetido/,
     );
+  });
+
+  it("sin consentimiento no reserva (aunque se llame directo con la clave pública)", async () => {
+    const o = await makeOuting();
+    for (const consent of [false, null]) {
+      await expectRejected(book(o.id, [adult(o.adult)], { consent }), /aceptar el uso de los datos/);
+    }
+  });
+
+  it("limpia nombres y aclaraciones como la app: sin caracteres de control ni espacios de más", async () => {
+    const o = await makeOuting();
+    const { data, error } = await book(
+      o.id,
+      [adult(o.adult, { full_name: "  Juan\n\u0007  Pérez\t", notes: " Celíaco\r\nusa silla\u0007 " })],
+      { name: " Ana \u0001 Pérez " },
+    );
+    expect(error).toBeNull();
+    const { data: booking } = await service
+      .from("bookings")
+      .select("contact_name, participants(full_name, notes)")
+      .eq("id", data.booking_id)
+      .single();
+    expect(booking).toMatchObject({
+      contact_name: "Ana Pérez",
+      participants: [{ full_name: "Juan Pérez", notes: "Celíaco\nusa silla" }],
+    });
+    // Un nombre que solo tiene caracteres de control queda vacío y se rechaza.
+    await expectRejected(book(o.id, [adult(o.adult, { full_name: "\u0007\u0008" })]), /Participante 1: escribí nombre/);
+  });
+
+  it("guarda el orden en que se cargaron los participantes", async () => {
+    const o = await makeOuting();
+    const { data } = await book(o.id, [
+      adult(o.adult, { full_name: "Zoe" }),
+      adult(o.adult, { full_name: "Ana" }),
+      adult(o.adult, { full_name: "Mía" }),
+    ]);
+    const { data: rows } = await service
+      .from("participants")
+      .select("full_name, position")
+      .eq("booking_id", data.booking_id)
+      .order("position");
+    expect(rows).toEqual([
+      { full_name: "Zoe", position: 0 },
+      { full_name: "Ana", position: 1 },
+      { full_name: "Mía", position: 2 },
+    ]);
   });
 
   it("si algo falla, no queda nada guardado", async () => {

@@ -141,7 +141,35 @@ describe("booking_summary", () => {
     });
   });
 
+  it("dentro de una tarifa, los participantes salen en el orden en que se cargaron", async () => {
+    const token = newToken();
+    const booking = await insertOne<{ id: string }>("bookings", {
+      outing_id: outingId,
+      contact_name: "Ana Pérez",
+      contact_phone: "3425123456",
+      total_amount: 21000,
+      access_token_hash: hashOf(token),
+    });
+    for (const [position, name] of ["Zoe", "Ana", "Mía"].entries()) {
+      await insertOne("participants", {
+        booking_id: booking.id,
+        full_name: name,
+        dni: String(dniSeq++),
+        fare_id: adultFare,
+        birth_date: "1985-03-10",
+        position,
+      });
+    }
+    const { data } = await summary(booking.id, token);
+    expect((data as { participants: { full_name: string }[] }).participants.map((p) => p.full_name)).toEqual([
+      "Zoe",
+      "Ana",
+      "Mía",
+    ]);
+  });
+
   it("funciona con el código que devuelve create_booking", async () => {
+    const { data: config } = await service.from("app_config").select("bookings_enabled").eq("id", 1).single();
     await service.from("app_config").update({ bookings_enabled: true }).eq("id", 1);
     try {
       const { data: created, error } = await anon.rpc("create_booking", {
@@ -153,6 +181,7 @@ describe("booking_summary", () => {
           { full_name: "Juan Gómez", dni: String(dniSeq++), fare_id: adultFare, birth_date: "1980-01-01" },
         ],
         p_guardian_dni: null,
+        p_consent: true,
       });
       expect(error).toBeNull();
       const { data } = await summary(created.booking_id, created.access_token);
@@ -163,7 +192,11 @@ describe("booking_summary", () => {
         participants: [{ full_name: "Juan Gómez", fare_name: "Adulto" }],
       });
     } finally {
-      await service.from("app_config").update({ bookings_enabled: false }).eq("id", 1);
+      // Como estaban antes del test.
+      await service
+        .from("app_config")
+        .update({ bookings_enabled: config?.bookings_enabled === true })
+        .eq("id", 1);
     }
   });
 });

@@ -239,7 +239,7 @@ Según la especificación (pantalla admin 4): lista de participantes confirmados
 
 ## Público
 
-Los flujos se detallan al implementar cada fase. La base local arranca con las reservas cerradas (como producción): los tests del público las abren y las vuelven a cerrar.
+Los flujos se detallan al implementar cada fase. La base local arranca con las reservas cerradas (como producción): los tests del público las abren y, al terminar, las dejan como estaban.
 
 ### P1. Ver la cartelera ✅ · Smoke
 Home (`/`) con la portada de marca y "Próximas salidas": **una tarjeta por propuesta** con al menos una salida publicada o cerrada a futuro (borradores, canceladas y pasadas no aparecen).
@@ -277,10 +277,14 @@ Errores (debajo de cada campo; el foco va al primero y el error se va al corregi
 - "Como va un menor, elegí quién es el adulto responsable." · "El DNI del adulto responsable tiene que tener 7 u 8 números." · "El adulto responsable tiene que ser mayor de 18 el día de la salida." · "Completá el DNI y la fecha de nacimiento del adulto responsable."
 - "Para reservar tenés que aceptar el uso de los datos."
 - Si se llena mientras se completaba: "Se completó el cupo de esta salida mientras completabas el formulario." No se crea nada.
+- Si el admin cambió las tarifas con el formulario abierto: "Cambiaron las tarifas de esta salida. Recargá la página para ver las actuales." No se crea nada.
+- Al sumar o sacar personas después de un error, los errores de cada persona se ocultan (las filas cambian de número).
+
+Al volver atrás desde la reserva recibida no aparece el formulario lleno: "Ya enviaste esta reserva", con **Ver mi reserva** y **Hacer otra reserva** (formulario vacío). Así no se manda dos veces la misma.
 
 Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscripción cerrada, o salida en borrador, cancelada, que ya empezó o inexistente ("Esta salida ya no está disponible").
 
-**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Comprobante en revisión", "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días); en otro, o con un id que no existe: "No encontramos esta reserva".
+**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Comprobante en revisión", "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
 
 **Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 

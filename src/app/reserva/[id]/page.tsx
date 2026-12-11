@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { bookingPath } from "@/lib/booking-cookie";
 import { HydrationMark } from "@/components/HydrationMark";
 import { SiteHeader } from "@/components/SiteHeader";
 import { bookingStatusView, type StatusTone } from "@/lib/booking-summary";
@@ -40,6 +42,9 @@ const TONE: Record<StatusTone, string> = {
 
 async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"] }) {
   const { id } = await params;
+  // La cookie está en la ruta en minúsculas (como la devuelve la base) y el navegador compara
+  // la ruta distinguiendo mayúsculas: sin esto, /reserva/3F2A… no recibiría la cookie.
+  if (id !== id.toLowerCase()) redirect(bookingPath(id.toLowerCase()));
   const result = await loadBookingSummary(id);
 
   if (result.status === "error") {

@@ -20,6 +20,7 @@ import {
   toArgDate,
   yearsBefore,
 } from "../support/booking";
+import { service } from "../support/env";
 import { open } from "../support/nav";
 import {
   futureDate,
@@ -258,6 +259,44 @@ test.describe("P3 · validaciones", () => {
     await expect(block.getByText("Escribí nombre y apellido.")).toHaveCount(0);
     await expect(block.getByLabel("Nombre y apellido")).not.toHaveAttribute("aria-invalid", "true");
     await expect(block.getByText("El DNI tiene que tener 7 u 8 números.")).toBeVisible();
+  });
+
+  test("al sumar o sacar personas, los errores de cada persona no quedan en otra fila", async ({ page }) => {
+    const o = await outing();
+    await openForm(page, o.outingId);
+    await plus(page, "Menor").click();
+    await fillPerson(page, 0, adult());
+    await fillPerson(page, 1, { name: "Nico Prueba", dni: "123", birth: "01/04/2016" });
+    await fillContact(page, { name: contactName() });
+    await acceptPrivacy(page);
+    await submit(page);
+    await expect(person(page, 1).getByText("El DNI tiene que tener 7 u 8 números.")).toBeVisible();
+
+    // Sumar un Adulto lo pone en la fila 2 y el menor pasa a la 3: el error no puede quedar
+    // marcando a la persona nueva.
+    await plus(page, "Adulto").click();
+    await expect(peopleSection(page).getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByText("El DNI tiene que tener 7 u 8 números.")).toHaveCount(0);
+    await expect(peopleSection(page).locator('[aria-invalid="true"]')).toHaveCount(0);
+  });
+
+  test("si cambian las tarifas con el formulario abierto, pide recargar", async ({ page }) => {
+    const o = await outing();
+    await openForm(page, o.outingId);
+    await plus(page, "Bebé").click();
+    await minus(page, "Adulto").click();
+    await fillPerson(page, 0, adult());
+    await fillContact(page, { name: contactName() });
+    await acceptPrivacy(page);
+    // El admin saca la tarifa mientras tanto.
+    const { error } = await service().from("fares").delete().eq("id", o.fareIds[2]);
+    expect(error).toBeNull();
+    await submit(page);
+
+    await expect(
+      page.getByRole("alert").filter({ hasText: "Cambiaron las tarifas de esta salida. Recargá la página" }),
+    ).toBeVisible();
+    expect(await bookingsCount(o.outingId)).toBe(0);
   });
 
   test("formatos inválidos: DNI, fecha, teléfono y email", async ({ page }) => {

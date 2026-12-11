@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { bookingPath } from "@/lib/booking-cookie";
 import {
   NAME_MAX,
   NOTES_MAX,
@@ -38,6 +41,19 @@ export function BookingForm({
     null,
   );
 
+  // Reserva creada: ir a su página (una sola vez; Next conserva este componente oculto y al
+  // volver atrás el efecto corre de nuevo).
+  const router = useRouter();
+  const navigatedTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (state?.bookingId && navigatedTo.current !== state.bookingId) {
+      navigatedTo.current = state.bookingId;
+      router.push(bookingPath(state.bookingId));
+    }
+  }, [state, router]);
+  // "Hacer otra reserva" descarta la ya enviada y vuelve a mostrar el formulario vacío.
+  const [dismissed, setDismissed] = useState<string | null>(null);
+
   const nextKey = useRef(1);
   const newRow = (fareId: string): Row => ({
     key: `p${nextKey.current++}`,
@@ -65,6 +81,16 @@ export function BookingForm({
   }
   const errorOf = (field: string) => (edited.has(field) ? undefined : state?.errors[field]);
   const touch = (field: string) => setEdited((s) => (s.has(field) ? s : new Set(s).add(field)));
+  // Al sumar o sacar personas cambian los números de fila: los errores por persona ya no
+  // corresponden a la fila que marcan, así que se ocultan todos.
+  const touchParticipants = () =>
+    setEdited((s) => {
+      const next = new Set(s).add("participants");
+      for (const key of Object.keys(state?.errors ?? {})) {
+        if (key.startsWith("participants.")) next.add(key);
+      }
+      return next;
+    });
 
   // Al volver con errores, llevar el foco al primer campo marcado.
   useEffect(() => {
@@ -85,7 +111,7 @@ export function BookingForm({
     setRows((rs) =>
       [...rs, newRow(fareId)].sort((a, b) => fareIndex.get(a.fareId)! - fareIndex.get(b.fareId)!),
     );
-    touch("participants");
+    touchParticipants();
   };
   const remove = (fareId: string) => {
     if (rows.length === 1) return;
@@ -93,7 +119,7 @@ export function BookingForm({
     if (last === -1) return;
     if (guardianKey === rows[last].key) setGuardianKey(null);
     setRows(rows.filter((_, i) => i !== last));
-    touch("participants");
+    touchParticipants();
   };
   const update = (index: number, field: keyof ParticipantDraft, value: string) => {
     setRows((rs) => rs.map((r, i) => (i === index ? { ...r, [field]: value } : r)));
@@ -122,6 +148,37 @@ export function BookingForm({
     guardian,
     consent,
   };
+
+  // Ya enviada (se ve al volver atrás desde la reserva): no dejar mandarla de nuevo.
+  if (state?.bookingId && dismissed !== state.bookingId) {
+    const sentId = state.bookingId;
+    const startOver = () => {
+      setRows([newRow(fares[0]?.id ?? "")]);
+      setContact({ name: "", phone: "", email: "" });
+      setGuardianKey(null);
+      setOtherDni("");
+      setConsent(false);
+      setDismissed(sentId);
+    };
+    return (
+      <div className="grid gap-3 rounded-2xl border-[2.5px] border-dashed border-linea px-5 py-8 text-center">
+        <p className="font-titulo text-lg text-azul">Ya enviaste esta reserva</p>
+        <Link
+          href={bookingPath(sentId)}
+          className="mx-auto inline-flex min-h-11 items-center font-semibold text-azul underline"
+        >
+          Ver mi reserva
+        </Link>
+        <button
+          type="button"
+          onClick={startOver}
+          className="mx-auto min-h-11 rounded-xl border-[2.5px] border-azul bg-white px-4 font-titulo text-[15px] text-azul"
+        >
+          Hacer otra reserva
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form action={formAction} noValidate className="grid gap-7">

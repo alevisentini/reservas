@@ -66,6 +66,7 @@ erDiagram
     uuid fare_id FK
     text dni
     date birth_date
+    smallint position
   }
   admins {
     uuid user_id PK
@@ -240,6 +241,7 @@ Cada persona que asiste, dentro de una reserva.
 | `fare_id` | uuid | FK → `fares` (restrict) | Tarifa elegida. |
 | `birth_date` | date | posterior a 1900-01-01 | Para saber si es menor (el DNI no lo dice). |
 | `notes` | text | ≤ 1000 | Aclaraciones: alimentación, salud, movilidad. |
+| `position` | smallint | default 0 | Orden en que se cargó en la reserva (0 = primero). Todos se insertan juntos, con el mismo `created_at`. |
 | `created_at` | timestamptz | | |
 
 - **Índice:** `(booking_id)`.
@@ -287,8 +289,8 @@ Las funciones del admin son `security invoker`: corren con los permisos de quien
 | `is_admin()` → boolean | público y admin | Dice si el usuario actual está en `admins`. Es `security definer`: lee `admins` sin exponerla. La usan las políticas RLS. |
 | `outing_availability()` → (outing_id, capacity, confirmed, available) | público y admin | Cupo de cada salida publicada o cerrada: total, confirmados y disponibles. **Solo conteos, nunca datos de personas.** Es `security definer` porque el público no puede leer reservas. Es la única fórmula de cupo: la usan `upcoming_outings` y `create_booking`. |
 | `upcoming_outings(p_proposal_id?)` → (outing_id, proposal_id, starts_at, status, available, bookable) | público y admin | Próximas salidas de la cartelera: publicadas o cerradas, con fecha futura, ordenadas por fecha; opcionalmente de una sola propuesta. `bookable` = publicada y con lugar (la misma regla que aplica `create_booking`; el interruptor general se lee aparte en `app_config`). Solo conteos. |
-| `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, access_token, total_amount}`. |
-| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, si llegó el comprobante, el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas. **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
+| `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni, p_consent)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, access_token, total_amount}`. |
+| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, si llegó el comprobante, el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
 | `outing_confirmed_counts()` → (outing_id, confirmed) | admin | Participantes confirmados por salida, para el panel. |
 | `save_outing(p_outing_id, p_proposal_id, p_starts_at, p_capacity, p_fares)` → uuid | admin | Crea (`p_outing_id` nulo, nace en borrador) o edita una salida **con sus tarifas** en una transacción. `p_fares` es un JSON `[{id?, name, price}]` en orden. Ver "Reglas de `save_outing`" abajo. |
 | `duplicate_outing(p_outing_id, p_starts_at[])` → setof uuid | admin | Copia una salida con sus tarifas a 1–60 fechas, todo o nada. Rechaza fechas vacías o repetidas. Las copias nacen en borrador y sin reservas. Las fechas pasadas las filtra la app antes de llamarla. |
@@ -311,8 +313,9 @@ Las funciones del admin son `security invoker`: corren con los permisos de quien
 
 **Reglas de `create_booking`**
 
-Es `security definer`: el público no tiene permisos sobre `bookings` ni `participants`, así que la función escribe por él después de validar todo. Los errores de validación usan el código `22023` y su mensaje está pensado para mostrarse al público tal cual. Valida que:
+Es `security definer`: el público no tiene permisos sobre `bookings` ni `participants`, así que la función escribe por él después de validar todo. Los errores de validación usan un código propio, `CH001`, y su mensaje está pensado para mostrarse al público tal cual. La app muestra tal cual solo los errores con ese código (`src/lib/booking-errors.ts`); cualquier otro error se reemplaza por un mensaje genérico. Valida que:
 - las reservas estén abiertas (`app_config.bookings_enabled`);
+- quien reserva haya aceptado el uso de los datos (`p_consent`): así no se guardan aclaraciones de salud sin consentimiento aunque se llame a la función directo con la clave pública;
 - la salida esté publicada y no haya empezado. Una salida en borrador, cancelada o inexistente responde "No encontramos esa salida"; una cerrada, "La inscripción … está cerrada";
 - el contacto tenga nombre (1 a 120), teléfono de 8 a 15 números y, si hay email, uno con formato válido (se guarda en minúsculas);
 - haya de 1 a 20 participantes, y no más que los lugares libres (cupo − confirmados). Las pendientes no cuentan: esto no garantiza el lugar; lo garantiza la aprobación;
@@ -320,6 +323,8 @@ Es `security definer`: el público no tiene permisos sobre `bookings` ni `partic
 - si alguno es menor el día de la salida, haya DNI de adulto responsable, y que no sea el de un menor de la reserva. Puede ser de otro participante o de un adulto que no viaja.
 
 Además:
+- **Limpieza de textos:** antes de validar, los nombres pasan por `clean_line` (sin caracteres de control y con los espacios colapsados) y las aclaraciones por `clean_text` (saltos de línea normalizados, sin caracteres de control salvo salto de línea y tabulación). Es la misma limpieza que hace la app. Estas dos funciones son de uso interno: nadie las puede llamar desde la API.
+- **Orden:** guarda la posición de cada participante (`position`) en el orden en que llegaron.
 - **Menor** = no cumplió 18 años el día de la salida, con la fecha de Argentina (una salida a las 23:30 del 15/06 es el 16/06 en UTC, pero cuenta el 15/06). Quien nació un 29/02 cumple los 18 el 28/02 si ese año no es bisiesto.
 - **Total:** la suma de los precios de las tarifas en la base. El navegador no manda precios.
 - **Código secreto:** 32 bytes aleatorios en hexadecimal (64 caracteres). Se devuelve una sola vez; en la base queda solo su hash SHA-256 (`access_token_hash`). La app lo guarda en una cookie httpOnly limitada a `/reserva/<id>`; con él quien reservó ve su reserva (`booking_summary`) y, en la fase 4, sube el comprobante.
@@ -384,10 +389,13 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | Datos de personas solo para el admin | RLS en `bookings`/`participants`, bucket privado | — |
 | Reservas cerradas hasta la fase 4 | `create_booking` lee `app_config.bookings_enabled` | oculta "Reservar" |
 | Menor ⇒ adulto responsable | `create_booking` | valida el formulario (fase 3) |
+| Consentimiento del uso de los datos | `create_booking` (`p_consent`) | casilla obligatoria en el formulario |
 | Total de la reserva | `create_booking` lo calcula | muestra |
 | Reservar solo salidas publicadas, futuras y con lugar | `create_booking` | `upcoming_outings.bookable` |
 
 **Huecos conocidos.** Que una salida cancelada no vuelva a publicada o cerrada lo controla solo la app. Un admin con sesión que llamara a la API directo podría hacerlo, siempre que la salida tenga tarifas y fecha futura. El impacto es bajo, porque solo el admin escribe en `outings`. Si hace falta, se cierra con un trigger de transiciones de estado.
+
+**Límite de filas de la API.** La cartelera lee las tarifas de todas las salidas próximas en una sola consulta, y la API de Supabase corta las respuestas en 1000 filas. Con más de 1000 tarifas en salidas próximas, el "desde $X" de alguna tarjeta podría salir mal. Hoy estamos muy lejos. Si se acerca, conviene calcular el precio mínimo por salida en `upcoming_outings`.
 
 ## Migraciones
 
@@ -400,3 +408,4 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | `20261210030000_review_fixes.sql` | `outing_audit` y sus triggers, trigger de publicar, `save_outing` con las reglas nuevas, `outing_confirmed_counts`, funciones de fotos. |
 | `20261210040000_public_bookings.sql` | Interruptor `app_config.bookings_enabled`, `upcoming_outings`, `create_booking` (fase 3). |
 | `20261211000000_booking_summary.sql` | `booking_summary` (fase 3). |
+| `20261211010000_booking_review_fixes.sql` | Revisión de la fase 3: `participants.position`, `clean_line` y `clean_text`, `create_booking` con `p_consent`, limpieza de textos y código de error `CH001`; `booking_summary` en el orden de carga. |

@@ -2,7 +2,7 @@ import { deleteTestAdmin, E2E_PREFIX, loadAdmin, service } from "./support/env";
 
 /**
  * Borra lo que crearon los tests (propuestas con el prefijo E2E, sus salidas, reservas, fotos y
- * registros), cierra las reservas del público y borra el admin de prueba. Usa la service_role local: nunca corre contra producción (global-setup lo frena).
+ * registros), deja las reservas del público como estaban y borra el admin de prueba. Usa la service_role local: nunca corre contra producción (global-setup lo frena).
  */
 export default async function globalTeardown() {
   const db = service();
@@ -33,8 +33,11 @@ export default async function globalTeardown() {
     await db.from("proposals").delete().eq("id", p.id);
   }
 
-  // La base local queda como producción: reservas cerradas (los tests del público las abren).
-  await db.from("app_config").update({ bookings_enabled: false }).eq("id", 1);
+  // Las reservas del público quedan como estaban antes de correr los tests (ver global-setup).
+  await db
+    .from("app_config")
+    .update({ bookings_enabled: process.env.E2E_BOOKINGS_ENABLED_BEFORE === "true" })
+    .eq("id", 1);
 
   try {
     await deleteTestAdmin(loadAdmin().userId);

@@ -7,6 +7,7 @@ import {
   fillContact,
   fillPerson,
   giveBookingCookie,
+  person,
   plus,
   submit,
 } from "../support/booking";
@@ -102,6 +103,38 @@ test.describe("P3 · reserva recibida", () => {
     } finally {
       await other.close();
     }
+  });
+
+  test("al volver atrás no se puede mandar la misma reserva otra vez", async ({ page }) => {
+    const o = await outing();
+    const ana = adult();
+    await open(page, `/reservar/${o.outingId}`);
+    await fillPerson(page, 0, ana);
+    await fillContact(page, { name: contactName() });
+    await acceptPrivacy(page);
+    await submit(page);
+    const id = await expectBookingCreated(page);
+
+    await page.goBack();
+    await expect(page).toHaveURL(`/reservar/${o.outingId}`);
+    await expect(page.getByText("Ya enviaste esta reserva")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enviar reserva" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Ver mi reserva" })).toHaveAttribute("href", `/reserva/${id}`);
+
+    // "Hacer otra reserva" muestra el formulario vacío.
+    await page.getByRole("button", { name: "Hacer otra reserva" }).click();
+    await expect(page.getByRole("button", { name: "Enviar reserva" })).toBeVisible();
+    await expect(person(page, 0).getByLabel("Nombre y apellido")).toHaveValue("");
+    await expect(page.getByRole("checkbox", { name: /Leí cómo se usan los datos/ })).not.toBeChecked();
+  });
+
+  test("con el id en mayúsculas lleva a la dirección en minúsculas (donde está la cookie)", async ({ page }) => {
+    const o = await outing();
+    const b = await seedBooking(o.outingId, o.fareIds[0], 1, "pending", { totalAmount: 7000 });
+    await giveBookingCookie(page, b.id, b.token);
+    await open(page, `/reserva/${b.id.toUpperCase()}`);
+    await expect(page).toHaveURL(`/reserva/${b.id}`);
+    await expect(heading(page)).toHaveText("Recibimos tu reserva");
   });
 
   test("con el código de otra reserva, o con uno inventado, no la muestra", async ({ page }) => {
