@@ -30,6 +30,12 @@
   color-scheme: light;
 }
 
+/* La banda roja queda fija arriba: al enfocar un campo (por ejemplo el primer error de un
+   formulario) o seguir un #ancla, que no quede tapado por ella. */
+html {
+  scroll-padding-top: calc(env(safe-area-inset-top, 0px) + 5.5rem);
+}
+
 body {
   background: var(--color-papel);
   color: var(--color-tinta);

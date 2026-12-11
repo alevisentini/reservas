@@ -1,0 +1,412 @@
+# Base de datos de CHIMITUR
+
+Esquema de Postgres (Supabase) tal como queda después de las migraciones de `supabase/migrations/`.
+Las reglas de negocio están en [`ESPECIFICACION.md`](../ESPECIFICACION.md); los recorridos de pantalla, en [`flujos.md`](flujos.md).
+
+- **Fuente de verdad:** las migraciones. Este documento las describe; si difieren, mandan las migraciones (y hay que corregir este archivo).
+- **Al agregar una migración**, actualizar este documento en el mismo commit.
+- **Cambios:** siempre con una migración nueva, nunca a mano. Local: `npx supabase migration up --local`. Producción: SQL Editor (ver `CLAUDE.md`).
+- **Nombres:** tablas y columnas en inglés; los mensajes de error que devuelven las funciones están en español porque llegan a la pantalla del admin.
+- **Fechas:** `timestamptz` (instante absoluto). La app las muestra en hora de Argentina (UTC−3).
+- **Importes:** pesos enteros (`integer`), sin centavos. `0` = gratuita.
+
+> El contrato de `docs/maqueta.html` (tablas `config`, `propuestas`, `reservas`, `asistentes`, RPC `crear_reserva`) es el de la maqueta original. La base real usa los nombres de este documento.
+
+## Diagrama
+
+```mermaid
+erDiagram
+  auth_users ||--o| admins : "es admin"
+  proposals ||--o{ proposal_photos : "galería"
+  proposals ||--o{ outings : "tiene salidas"
+  outings ||--o{ fares : "tarifas"
+  outings ||--o{ bookings : "reservas"
+  bookings ||--|{ participants : "participantes"
+  fares ||--o{ participants : "tarifa elegida"
+  auth_users ||--o{ bookings : "confirmó"
+  outings ||--o{ outing_audit : "registro"
+  bookings ||--o{ booking_audit : "registro"
+
+  proposals {
+    uuid id PK
+    text title
+    text cover_photo_path
+  }
+  proposal_photos {
+    uuid id PK
+    uuid proposal_id FK
+    text path
+    smallint position
+  }
+  outings {
+    uuid id PK
+    uuid proposal_id FK
+    timestamptz starts_at
+    integer capacity
+    outing_status status
+  }
+  fares {
+    uuid id PK
+    uuid outing_id FK
+    text name
+    integer price
+    smallint position
+  }
+  bookings {
+    uuid id PK
+    uuid outing_id FK
+    booking_status status
+    integer total_amount
+    text guardian_dni
+    text access_token_hash
+  }
+  participants {
+    uuid id PK
+    uuid booking_id FK
+    uuid fare_id FK
+    text dni
+    date birth_date
+    smallint position
+  }
+  admins {
+    uuid user_id PK
+  }
+  app_config {
+    smallint id PK
+  }
+  outing_audit {
+    bigint id PK
+    uuid outing_id
+  }
+  booking_audit {
+    bigint id PK
+    uuid booking_id
+  }
+```
+
+`outing_audit.outing_id` y `booking_audit.booking_id` **no** son claves foráneas a propósito: el registro tiene que sobrevivir aunque la salida o la reserva se borre.
+
+## Tipos
+
+| Tipo | Valores | Uso |
+|---|---|---|
+| `outing_status` | `draft`, `published`, `closed`, `cancelled` | Estado de una salida. **Borrador:** solo la ve el admin. **Publicada:** en cartelera, acepta reservas. **Cerrada:** se sigue viendo pero no acepta reservas nuevas. **Cancelada:** final, sale de la cartelera. |
+| `booking_status` | `pending`, `confirmed`, `rejected`, `cancelled` | Estado de una reserva (ver especificación, sección 4). Solo `confirmed` ocupa cupo. |
+
+## Tablas
+
+Todas tienen Row Level Security activado. "Admin" = usuario autenticado que figura en `admins` (función `is_admin()`); "público" = rol `anon` (sin sesión).
+
+### `admins`
+Usuarios de Supabase Auth con permiso de administrador. Hoy hay uno solo (el Chimi).
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `user_id` | uuid | PK, FK → `auth.users` (se borra en cascada) | Usuario de Auth. |
+| `created_at` | timestamptz | default `now()` | Alta. |
+
+- **Acceso:** cada usuario autenticado ve solo su propia fila. Nadie escribe desde la API: el admin se crea con la `service_role` (`npm run create-admin`).
+
+### `app_config`
+Configuración general del sitio. **Una sola fila** (`id = 1`, creada por la migración).
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `id` | smallint | PK, siempre `1` | Fuerza la fila única. |
+| `transfer_alias` | text | ≤ 60 | Alias para la transferencia. |
+| `transfer_holder` | text | ≤ 120 | Titular de la cuenta. |
+| `cvu` | text | vacío o 22 dígitos | CVU/CBU. |
+| `whatsapp` | text | vacío o 8 a 15 dígitos | Número de WhatsApp del Chimi (para el botón de aviso). |
+| `instagram` | text | ≤ 60 | Usuario de Instagram. |
+| `bio` | text | ≤ 1000 | Texto de presentación. |
+| `bookings_enabled` | boolean | default `false` | **Interruptor de reservas.** Si es `false`, `create_booking` rechaza toda reserva y la app no muestra "Reservar". Cerrado hasta que exista el pago (fase 4). |
+| `updated_at` | timestamptz | automático | Última modificación. |
+
+- **Acceso:** lectura pública (alias y titular se muestran al pagar; no hay datos de clientes). Solo el admin la modifica; nadie inserta ni borra.
+- **Abrir las reservas** (por ahora sin pantalla): `update public.app_config set bookings_enabled = true where id = 1;`. En local, los tests las abren y las vuelven a cerrar; para probar a mano en `npm run dev`, correr esa línea en la base local.
+- **Pendiente:** todavía no hay pantalla para editarla (ver `flujos.md`, "Pendiente de decisión").
+
+### `proposals` (propuestas)
+El "formato" de una salida: qué es, dónde se encuentra la gente, qué incluye. Ej.: "Una noche en el cementerio".
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `id` | uuid | PK | |
+| `title` | text | 1 a 120 | Título. |
+| `short_description` | text | ≤ 300 | Bajada para la tarjeta de la cartelera. |
+| `long_description` | text | ≤ 5000 | Descripción completa del detalle. |
+| `meeting_point` | text | ≤ 300 | Punto de encuentro. |
+| `includes` | text | ≤ 1000 | Qué incluye. |
+| `what_to_bring` | text | ≤ 1000 | Qué llevar. |
+| `notes` | text | ≤ 2000 | Observaciones. |
+| `cover_photo_path` | text | ≤ 300, opcional | Ruta en el bucket `photos` de la foto de portada (siempre una de su galería). |
+| `created_at`, `updated_at` | timestamptz | `updated_at` automático | |
+
+- **Borrar:** solo si no tiene salidas (la clave foránea de `outings` lo impide). Sus fotos se borran en cascada; los archivos del bucket los saca la app.
+- **Acceso:** el público ve las propuestas que tienen al menos una salida publicada o cerrada. El admin, todas.
+
+### `proposal_photos` (galería)
+Fotos de una propuesta, en orden. Una de ellas es la portada (`proposals.cover_photo_path`).
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `id` | uuid | PK | |
+| `proposal_id` | uuid | FK → `proposals` (en cascada) | |
+| `path` | text | ≤ 300 | Ruta en el bucket `photos`: `proposals/<id de la propuesta>/<archivo>`. |
+| `position` | smallint | default 0 | Orden en la galería (0 = primera). |
+| `created_at` | timestamptz | | |
+
+- **Índice:** `(proposal_id, position)`.
+- **Máximo:** 12 fotos por propuesta (lo controla `add_proposal_photo`).
+- **Escritura:** la app usa siempre las funciones `add_proposal_photo`, `reorder_proposal_photos` y `delete_proposal_photo`, que mantienen límite, orden y portada en una transacción.
+- **Acceso:** igual que `proposals`.
+
+### `outings` (salidas)
+Una fecha concreta de una propuesta, con su cupo y estado.
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `id` | uuid | PK | |
+| `proposal_id` | uuid | FK → `proposals` (restrict) | Propuesta a la que pertenece. |
+| `starts_at` | timestamptz | | Fecha y hora de inicio. |
+| `capacity` | integer | 1 a 10.000 | Cupo total. |
+| `status` | `outing_status` | default `draft` | Estado. |
+| `created_at`, `updated_at` | timestamptz | `updated_at` automático | |
+
+- **Índices:** `(proposal_id)`, `(status, starts_at)` (para la cartelera).
+- **Triggers:**
+  - `outings_capacity_check`: el cupo no puede bajar por debajo de los participantes confirmados.
+  - `outings_publish_check`: para pasar a publicada hace falta al menos una tarifa y una fecha futura.
+  - `outings_audit`: cada cambio o borrado queda en `outing_audit`.
+  - `outings_touch`: actualiza `updated_at`.
+- **Borrar:** la base lo impide si tiene reservas. Que además sea un borrador lo controla la app.
+- **Cupo disponible** = `capacity` − participantes de reservas `confirmed` (función `outing_availability`).
+- **Acceso:** el público ve las publicadas y cerradas. El admin, todas.
+
+### `fares` (tarifas)
+Precios de una salida, por participante. Ej.: Adulto $7.000, Menor $4.500, Bebé gratuita.
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `id` | uuid | PK | |
+| `outing_id` | uuid | FK → `outings` (en cascada) | |
+| `name` | text | 1 a 60 | Nombre de la tarifa. |
+| `price` | integer | 0 a 10.000.000 | Pesos enteros. `0` se muestra como "Gratuita". |
+| `position` | smallint | default 0 | Orden en pantalla. |
+| `created_at` | timestamptz | | |
+
+- **Índice:** `(outing_id, position)`.
+- **Trigger:** `fares_audit`. Altas, cambios y bajas quedan en `outing_audit`, con el id de la salida.
+- **Borrar:** no se puede si algún participante la eligió. La base lo impide con la clave foránea, y `save_outing` lo avisa con un mensaje claro.
+- **Precio con reservas:** el precio se puede cambiar, pero **no** recalcula el `total_amount` de reservas existentes.
+- **Acceso:** el público ve las tarifas de salidas publicadas o cerradas. El admin, todas.
+
+### `bookings` (reservas) — datos sensibles
+El pedido de lugares de una persona de contacto para una salida.
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `id` | uuid | PK | |
+| `outing_id` | uuid | FK → `outings` (restrict) | Salida reservada. |
+| `contact_name` | text | 1 a 120 | Nombre y apellido del contacto. |
+| `contact_phone` | text | 8 a 15 dígitos | Teléfono/WhatsApp, solo números. |
+| `contact_email` | text | opcional, ≤ 254, formato de email | |
+| `status` | `booking_status` | default `pending` | |
+| `total_amount` | integer | ≥ 0 | Total en pesos al momento de reservar. `0` = sin pago ni comprobante. |
+| `guardian_dni` | text | opcional, 7 u 8 dígitos | DNI del adulto responsable cuando hay menores. |
+| `access_token_hash` | text | obligatorio | Hash del código secreto que recibe quien reserva para ver su reserva y subir el comprobante. El código en sí no se guarda. |
+| `receipt_path` | text | opcional, ≤ 300 | Ruta del comprobante en el bucket privado `receipts`. |
+| `receipt_uploaded_at` | timestamptz | opcional | Cuándo llegó el comprobante (orden de la bandeja del admin). |
+| `operation_number` | text | opcional, 1 a 60, **único** | Número de operación de la transferencia. No se puede repetir entre reservas. |
+| `rejection_reason` | text | ≤ 500, **obligatorio si está rechazada** | Motivo del rechazo. |
+| `admin_notes` | text | ≤ 2000 | Notas internas del admin. |
+| `confirmed_at` | timestamptz | opcional | Cuándo se aprobó. |
+| `confirmed_by` | uuid | FK → `auth.users`, opcional | Quién la aprobó. |
+| `created_at`, `updated_at` | timestamptz | `updated_at` automático | |
+
+- **Índices:** `(outing_id, status)` (cupo), `(status, receipt_uploaded_at)` (bandeja del admin).
+- **Triggers:** `bookings_audit` (cambios y bajas a `booking_audit`), `bookings_touch`.
+- **Acceso:** **solo el admin**. El público no tiene ningún permiso sobre la tabla: crea reservas únicamente con la función `create_booking`, y no puede leerlas después. La aprobación será con `approve_booking` (fase 4), que bloquea la salida para que dos aprobaciones simultáneas no superen el cupo.
+- **`guardian_dni`** solo se guarda si la reserva tiene algún menor; si no, queda vacío aunque llegue.
+
+### `participants` (participantes) — datos sensibles
+Cada persona que asiste, dentro de una reserva.
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `id` | uuid | PK | |
+| `booking_id` | uuid | FK → `bookings` (en cascada) | |
+| `full_name` | text | 1 a 120 | Nombre y apellido. |
+| `dni` | text | 7 u 8 dígitos | DNI, solo números. |
+| `fare_id` | uuid | FK → `fares` (restrict) | Tarifa elegida. |
+| `birth_date` | date | posterior a 1900-01-01 | Para saber si es menor (el DNI no lo dice). |
+| `notes` | text | ≤ 1000 | Aclaraciones: alimentación, salud, movilidad. |
+| `position` | smallint | default 0 | Orden en que se cargó en la reserva (0 = primero). Todos se insertan juntos, con el mismo `created_at`. |
+| `created_at` | timestamptz | | |
+
+- **Índice:** `(booking_id)`.
+- **Trigger:** `participants_audit`. Cambios y bajas quedan en `booking_audit`, con el id de la reserva.
+- **Acceso:** **solo el admin**.
+
+### `booking_audit` (registro de reservas)
+Quién y cuándo cambió una reserva o sus participantes (regla crítica 4 de `CLAUDE.md`).
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `id` | bigint (identity) | PK. |
+| `booking_id` | uuid | Reserva afectada (sin FK, para sobrevivir al borrado). |
+| `table_name` | text | `bookings` o `participants`. |
+| `action` | text | `update` o `delete`. |
+| `changed_by` | uuid | Usuario de Auth que hizo el cambio (`auth.uid()`); vacío si fue un proceso sin sesión. |
+| `changed_at` | timestamptz | Cuándo. |
+| `old_data`, `new_data` | jsonb | Fila completa antes y después. |
+
+- **Índice:** `(booking_id, changed_at)`.
+- Las altas no se registran: la reserva ya guarda su `created_at`.
+- **Acceso:** el admin lee. Nadie inserta, modifica ni borra desde la API: solo escriben los triggers.
+
+### `outing_audit` (registro de salidas y tarifas)
+Igual que `booking_audit`, para salidas y tarifas. Sirve, por ejemplo, para saber quién movió la fecha de una salida con reservas confirmadas.
+
+| Columna | Tipo | Descripción |
+|---|---|---|
+| `id` | bigint (identity) | PK. |
+| `outing_id` | uuid | Salida afectada (sin FK). |
+| `table_name` | text | `outings` o `fares`. |
+| `action` | text | `insert` (solo tarifas), `update` o `delete`. |
+| `changed_by`, `changed_at`, `old_data`, `new_data` | | Como en `booking_audit`. |
+
+- **Índice:** `(outing_id, changed_at)`.
+- Guardar una salida sin cambios no escribe en el registro: `save_outing` solo actualiza lo que cambió.
+- **Acceso:** el admin lee. Solo escriben los triggers.
+
+## Funciones que llama la app (RPC)
+
+Las funciones del admin son `security invoker`: corren con los permisos de quien llama, así que además de su chequeo explícito de `is_admin()` siguen valiendo las políticas RLS. Todas fijan `search_path = ''` para no depender del esquema por defecto.
+
+| Función | Quién | Qué hace |
+|---|---|---|
+| `is_admin()` → boolean | público y admin | Dice si el usuario actual está en `admins`. Es `security definer`: lee `admins` sin exponerla. La usan las políticas RLS. |
+| `outing_availability()` → (outing_id, capacity, confirmed, available) | público y admin | Cupo de cada salida publicada o cerrada: total, confirmados y disponibles. **Solo conteos, nunca datos de personas.** Es `security definer` porque el público no puede leer reservas. Es la única fórmula de cupo: la usan `upcoming_outings` y `create_booking`. |
+| `upcoming_outings(p_proposal_id?)` → (outing_id, proposal_id, starts_at, status, available, bookable) | público y admin | Próximas salidas de la cartelera: publicadas o cerradas, con fecha futura, ordenadas por fecha; opcionalmente de una sola propuesta. `bookable` = publicada y con lugar (la misma regla que aplica `create_booking`; el interruptor general se lee aparte en `app_config`). Solo conteos. |
+| `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni, p_consent)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, access_token, total_amount}`. |
+| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, si llegó el comprobante, el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
+| `outing_confirmed_counts()` → (outing_id, confirmed) | admin | Participantes confirmados por salida, para el panel. |
+| `save_outing(p_outing_id, p_proposal_id, p_starts_at, p_capacity, p_fares)` → uuid | admin | Crea (`p_outing_id` nulo, nace en borrador) o edita una salida **con sus tarifas** en una transacción. `p_fares` es un JSON `[{id?, name, price}]` en orden. Ver "Reglas de `save_outing`" abajo. |
+| `duplicate_outing(p_outing_id, p_starts_at[])` → setof uuid | admin | Copia una salida con sus tarifas a 1–60 fechas, todo o nada. Rechaza fechas vacías o repetidas. Las copias nacen en borrador y sin reservas. Las fechas pasadas las filtra la app antes de llamarla. |
+| `add_proposal_photo(p_proposal_id, p_path)` | admin | Agrega una foto. Bloquea la propuesta para que dos subidas a la vez no pasen de 12 ni repitan posición. Exige que la ruta sea `proposals/<id>/…`. Si la propuesta no tenía portada, esta pasa a serlo. |
+| `reorder_proposal_photos(p_proposal_id, p_ids[])` | admin | Reordena la galería. Recibe todos los ids en el orden nuevo; si la galería cambió mientras tanto, rechaza. |
+| `delete_proposal_photo(p_photo_id)` → text | admin | Borra la foto. Si era la portada, la portada pasa a la primera que quede. Devuelve la ruta para que la app saque el archivo del bucket. |
+
+**Reglas de `save_outing`**
+- Rechaza:
+  - fecha vacía o pasada;
+  - cupo fuera de 1 a 10.000;
+  - más de 20 tarifas;
+  - tarifas con id repetido o de otra salida;
+  - una propuesta que no coincide con la salida.
+- No edita salidas canceladas ni pasadas.
+- Una salida publicada o cerrada no puede quedar sin tarifas.
+- Quita las tarifas que no vienen en la lista, salvo que algún participante ya las haya elegido (en ese caso avisa cuál).
+- Bloquea la fila de la salida (`for update`) mientras guarda.
+- Solo actualiza lo que cambió, así que un guardado sin cambios no ensucia el registro.
+
+**Reglas de `create_booking`**
+
+Es `security definer`: el público no tiene permisos sobre `bookings` ni `participants`, así que la función escribe por él después de validar todo. Los errores de validación usan un código propio, `CH001`, y su mensaje está pensado para mostrarse al público tal cual. La app muestra tal cual solo los errores con ese código (`src/lib/booking-errors.ts`); cualquier otro error se reemplaza por un mensaje genérico. Valida que:
+- las reservas estén abiertas (`app_config.bookings_enabled`);
+- quien reserva haya aceptado el uso de los datos (`p_consent`): así no se guardan aclaraciones de salud sin consentimiento aunque se llame a la función directo con la clave pública;
+- la salida esté publicada y no haya empezado. Una salida en borrador, cancelada o inexistente responde "No encontramos esa salida"; una cerrada, "La inscripción … está cerrada";
+- el contacto tenga nombre (1 a 120), teléfono de 8 a 15 números y, si hay email, uno con formato válido (se guarda en minúsculas);
+- haya de 1 a 20 participantes, y no más que los lugares libres (cupo − confirmados). Las pendientes no cuentan: esto no garantiza el lugar; lo garantiza la aprobación;
+- cada participante tenga nombre, DNI de 7 u 8 números (sin repetir dentro de la reserva), una tarifa **de esa salida**, fecha de nacimiento válida y no futura, y aclaraciones de hasta 1000 caracteres. El error dice qué número de participante falla;
+- si alguno es menor el día de la salida, haya DNI de adulto responsable, y que no sea el de un menor de la reserva. Puede ser de otro participante o de un adulto que no viaja.
+
+Además:
+- **Limpieza de textos:** antes de validar, los nombres pasan por `clean_line` (sin caracteres de control y con los espacios colapsados) y las aclaraciones por `clean_text` (saltos de línea normalizados, sin caracteres de control salvo salto de línea y tabulación). Es la misma limpieza que hace la app. Estas dos funciones son de uso interno: nadie las puede llamar desde la API. (Ojo con las funciones nuevas: Supabase da permiso de ejecución a `anon` y `authenticated` por separado, así que hay que revocarlo a cada uno, no solo a `public`.)
+- **Orden:** guarda la posición de cada participante (`position`) en el orden en que llegaron.
+- **Menor** = no cumplió 18 años el día de la salida, con la fecha de Argentina (una salida a las 23:30 del 15/06 es el 16/06 en UTC, pero cuenta el 15/06). Quien nació un 29/02 cumple los 18 el 28/02 si ese año no es bisiesto.
+- **Total:** la suma de los precios de las tarifas en la base. El navegador no manda precios.
+- **Código secreto:** 32 bytes aleatorios en hexadecimal (64 caracteres). Se devuelve una sola vez; en la base queda solo su hash SHA-256 (`access_token_hash`). La app lo guarda en una cookie httpOnly limitada a `/reserva/<id>`; con él quien reservó ve su reserva (`booking_summary`) y, en la fase 4, sube el comprobante.
+- **Todo o nada:** si algo falla, no queda ni la reserva ni ningún participante.
+
+**Prevista (todavía no existe)**
+- `approve_booking` (fase 4): aprueba con control de cupo atómico. Tiene que bloquear la salida (`select … for update`), porque el trigger de cupo y el de publicar cuentan con ese bloqueo. Lleva test de concurrencia.
+
+## Funciones de trigger
+
+No se pueden llamar desde la API (se les quitó el permiso de ejecución). Son `security definer` cuando necesitan leer o escribir tablas que quien hace el cambio no ve.
+
+| Función | Trigger(s) | Qué hace |
+|---|---|---|
+| `touch_updated_at()` | `app_config_touch`, `proposals_touch`, `outings_touch`, `bookings_touch` (antes de cada update) | Pone `updated_at = now()`. |
+| `check_outing_capacity()` | `outings_capacity_check` (antes de cambiar `capacity`) | Si el cupo baja, cuenta los participantes confirmados y rechaza si el cupo queda por debajo: "Ya hay N lugares confirmados: el cupo no puede ser menor." |
+| `check_outing_publish()` | `outings_publish_check` (antes de cambiar `status`) | Al pasar a `published`, exige al menos una tarifa y fecha futura. Corre con la fila bloqueada, así que ve los cambios de otra pestaña. |
+| `log_outing_change()` | `outings_audit` (después de update/delete), `fares_audit` (después de insert/update/delete) | Escribe en `outing_audit`. |
+| `log_booking_change()` | `bookings_audit`, `participants_audit` (después de update/delete) | Escribe en `booking_audit`. |
+
+Orden en un `update` de `outings`. Antes del cambio corren, en orden alfabético, `outings_capacity_check`, `outings_publish_check` y `outings_touch`. Después corre `outings_audit`.
+
+## Permisos (Row Level Security)
+
+| Tabla | Público (`anon`) | Admin |
+|---|---|---|
+| `admins` | — | ve su propia fila; sin escritura |
+| `app_config` | lee | lee y modifica (no inserta ni borra) |
+| `proposals`, `proposal_photos` | lee las que tienen una salida publicada o cerrada | todo |
+| `outings` | lee las publicadas y cerradas | todo |
+| `fares` | lee las de salidas publicadas o cerradas | todo |
+| `bookings`, `participants` | **nada** (sin permisos sobre la tabla) | todo |
+| `booking_audit`, `outing_audit` | nada | solo lee |
+
+La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admin`) y en los tests, nunca en el navegador ni en el código de la app.
+
+## Storage
+
+| Bucket | Visibilidad | Tipos y tamaño | Permisos |
+|---|---|---|---|
+| `photos` | **público**: las fotos se sirven por URL pública, sin listar el bucket | JPEG, PNG, WebP; hasta 5 MB (la app limita a 3 MB y achica a 1600 px) | El admin sube, cambia, lee y borra. Necesita leer para poder borrar: sin eso, Storage no borra y no da error. |
+| `receipts` | **privado** | JPEG, PNG, WebP, PDF; hasta 5 MB | El admin lee (con URL firmada de vida corta) y borra. La subida del público llega en la fase 4, desde el servidor y validando el código secreto de la reserva. |
+
+## Dónde se garantiza cada regla
+
+| Regla | En la base | En la app |
+|---|---|---|
+| Cupo disponible = cupo − confirmados | `outing_availability`, `outing_confirmed_counts` | muestra |
+| El cupo no baja de los confirmados | trigger `outings_capacity_check` | avisa |
+| Publicar exige tarifas y fecha futura | trigger `outings_publish_check` | avisa antes |
+| Tarifa elegida no se borra | FK restrict + `save_outing` | avisa |
+| Salidas canceladas o pasadas no se editan | `save_outing` | solo lectura |
+| No hay fechas pasadas al guardar | `save_outing` | valida el formulario |
+| Duplicar a fechas pasadas | — | `duplicateOuting` las rechaza |
+| Borrar salida solo en borrador | FK impide borrar con reservas | filtra `status = 'draft'` |
+| Pasadas no se publican ni reabren | trigger `outings_publish_check` (reabrir = volver a `published`) | no ofrece la acción |
+| Cancelada es final | — (ver "Huecos conocidos") | la acción de estado no permite salir de `cancelled` |
+| Límite de 12 fotos, orden y portada | `add/reorder/delete_proposal_photo` | — |
+| Número de operación sin repetir | `unique` en `bookings.operation_number` | — (fase 4) |
+| Rechazo con motivo | check `bookings_rejection_reason_required` | — (fase 4) |
+| Registro de quién y cuándo | triggers de auditoría | — |
+| Datos de personas solo para el admin | RLS en `bookings`/`participants`, bucket privado | — |
+| Reservas cerradas hasta la fase 4 | `create_booking` lee `app_config.bookings_enabled` | oculta "Reservar" |
+| Menor ⇒ adulto responsable | `create_booking` | valida el formulario (fase 3) |
+| Consentimiento del uso de los datos | `create_booking` (`p_consent`) | casilla obligatoria en el formulario |
+| Total de la reserva | `create_booking` lo calcula | muestra |
+| Reservar solo salidas publicadas, futuras y con lugar | `create_booking` | `upcoming_outings.bookable` |
+
+**Huecos conocidos.** Que una salida cancelada no vuelva a publicada o cerrada lo controla solo la app. Un admin con sesión que llamara a la API directo podría hacerlo, siempre que la salida tenga tarifas y fecha futura. El impacto es bajo, porque solo el admin escribe en `outings`. Si hace falta, se cierra con un trigger de transiciones de estado.
+
+**Límite de filas de la API.** La cartelera lee las tarifas de todas las salidas próximas en una sola consulta, y la API de Supabase corta las respuestas en 1000 filas. Con más de 1000 tarifas en salidas próximas, el "desde $X" de alguna tarjeta podría salir mal. Hoy estamos muy lejos. Si se acerca, conviene calcular el precio mínimo por salida en `upcoming_outings`.
+
+## Migraciones
+
+| Archivo | Contenido |
+|---|---|
+| `20261209000000_initial_schema.sql` | Tipos, todas las tablas de negocio, `booking_audit`, `is_admin`, `outing_availability`, RLS y buckets (fase 1). |
+| `20261210000000_duplicate_outing.sql` | `duplicate_outing`. |
+| `20261210010000_photos_admin_select.sql` | Política de lectura del bucket `photos` para el admin (permite borrar). |
+| `20261210020000_save_outing.sql` | Trigger de cupo y primera versión de `save_outing`. |
+| `20261210030000_review_fixes.sql` | `outing_audit` y sus triggers, trigger de publicar, `save_outing` con las reglas nuevas, `outing_confirmed_counts`, funciones de fotos. |
+| `20261210040000_public_bookings.sql` | Interruptor `app_config.bookings_enabled`, `upcoming_outings`, `create_booking` (fase 3). |
+| `20261211000000_booking_summary.sql` | `booking_summary` (fase 3). |
+| `20261211010000_booking_review_fixes.sql` | Revisión de la fase 3: `participants.position`, `clean_line` y `clean_text`, `create_booking` con `p_consent`, limpieza de textos y código de error `CH001`; `booking_summary` en el orden de carga. |
+| `20261211020000_clean_functions_private.sql` | Saca a `anon` y `authenticated` el permiso de ejecutar `clean_line` y `clean_text` (Supabase se lo da a cada rol, no solo a `public`). |

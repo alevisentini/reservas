@@ -12,6 +12,12 @@ const outingDateParts = new Intl.DateTimeFormat("es-AR", {
   hourCycle: "h23",
 });
 
+const dayMonthParts = new Intl.DateTimeFormat("es-AR", {
+  timeZone: AR_TZ,
+  day: "numeric",
+  month: "short",
+});
+
 const pesos = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 
 /** "$4.500". Un precio de $0 nunca se muestra como "$0": se muestra "Gratuita". */
@@ -27,4 +33,12 @@ export function formatOutingDate(iso: string): string {
   );
   const weekday = String(parts.weekday).replace(".", "");
   return `${weekday} ${parts.day}/${parts.month} · ${parts.hour}:${parts.minute}`;
+}
+
+/** Día y mes corto para el óvalo de fecha de las tarjetas: { day: "20", month: "mar" }. */
+export function formatDayMonth(iso: string): { day: string; month: string } {
+  const parts = Object.fromEntries(
+    dayMonthParts.formatToParts(new Date(iso)).map((p) => [p.type, p.value]),
+  );
+  return { day: String(parts.day), month: String(parts.month).replace(".", "") };
 }

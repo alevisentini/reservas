@@ -1,8 +1,8 @@
 import { deleteTestAdmin, E2E_PREFIX, loadAdmin, service } from "./support/env";
 
 /**
- * Borra lo que crearon los tests (propuestas con el prefijo E2E, sus salidas, fotos y registros)
- * y el admin de prueba. Usa la service_role local: nunca corre contra producción (global-setup lo frena).
+ * Borra lo que crearon los tests (propuestas con el prefijo E2E, sus salidas, reservas, fotos y
+ * registros), deja las reservas del público como estaban y borra el admin de prueba. Usa la service_role local: nunca corre contra producción (global-setup lo frena).
  */
 export default async function globalTeardown() {
   const db = service();
@@ -18,6 +18,13 @@ export default async function globalTeardown() {
   }[]) {
     const outingIds = p.outings.map((o) => o.id);
     if (outingIds.length) {
+      // Las reservas impiden borrar la salida: primero ellas (los participantes van en cascada).
+      const { data: bookings } = await db.from("bookings").select("id").in("outing_id", outingIds);
+      const bookingIds = (bookings ?? []).map((b) => b.id as string);
+      if (bookingIds.length) {
+        await db.from("bookings").delete().in("id", bookingIds);
+        await db.from("booking_audit").delete().in("booking_id", bookingIds);
+      }
       await db.from("outings").delete().in("id", outingIds);
       await db.from("outing_audit").delete().in("outing_id", outingIds);
     }
@@ -25,6 +32,12 @@ export default async function globalTeardown() {
     if (paths.length) await db.storage.from("photos").remove(paths);
     await db.from("proposals").delete().eq("id", p.id);
   }
+
+  // Las reservas del público quedan como estaban antes de correr los tests (ver global-setup).
+  await db
+    .from("app_config")
+    .update({ bookings_enabled: process.env.E2E_BOOKINGS_ENABLED_BEFORE === "true" })
+    .eq("id", 1);
 
   try {
     await deleteTestAdmin(loadAdmin().userId);

@@ -23,18 +23,21 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | A8 | Borrar una salida o una propuesta | Admin | ✅ | No |
 | A9 | Revisar reservas: aprobar o rechazar | Admin | ⏳ fase 4 | Sí |
 | A10 | Participantes de una salida y exportación | Admin | ⏳ fase 5 | Sí |
-| P1 | Ver la cartelera | Público | ⏳ fase 3 | Sí |
-| P2 | Ver el detalle de una salida | Público | ⏳ fase 3 | Sí |
-| P3 | Reservar con participantes (y menores) | Público | ⏳ fase 3 | Sí |
+| P1 | Ver la cartelera | Público | ✅ | Sí |
+| P2 | Ver el detalle de una salida | Público | ✅ | Sí |
+| P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
 | P4 | Pagar y subir el comprobante | Público | ⏳ fase 4 | Sí |
-| P5 | Reserva sin pago (total $0) | Público | ⏳ fases 3–4 | Sí |
+| P5 | Reserva sin pago (total $0) | Público | ✅ parte pública · aprobación en fase 4 | Sí |
 | P6 | Confirmación y aviso por WhatsApp | Público | ⏳ fases 4–5 | No |
 
 ## Pantallas
 
 | Ruta | Pantalla | Acceso |
 | --- | --- | --- |
-| `/` | Portada (hoy provisoria; la cartelera llega en la fase 3) | Público |
+| `/` | Portada y cartelera de próximas salidas (una tarjeta por propuesta) | Público |
+| `/propuestas/[id]` | Detalle de una propuesta con sus próximas fechas | Público |
+| `/reservar/[id de la salida]` | Formulario de reserva | Público |
+| `/reserva/[id de la reserva]` | Reserva recibida: resumen y estado (el pago llega en la fase 4) | Quien reservó (cookie con el código de la reserva) |
 | `/admin/login` | Ingreso al panel | Público |
 | `/admin` | Panel, solapa **Salidas**: lista de salidas | Admin |
 | `/admin/propuestas` | Panel, solapa **Propuestas**: lista de propuestas | Admin |
@@ -236,22 +239,62 @@ Según la especificación (pantalla admin 4): lista de participantes confirmados
 
 ## Público
 
-Hoy el público solo ve la portada provisoria en `/`. Estos flujos se detallan al implementar cada fase.
+Los flujos se detallan al implementar cada fase. La base local arranca con las reservas cerradas (como producción): los tests del público las abren y, al terminar, las dejan como estaban.
 
-### P1. Ver la cartelera ⏳ fase 3 · Smoke
-Home con la portada de marca y las próximas salidas en tarjetas (foto de portada, título, fecha, precio). Con cupo completo se muestra "Cupo completo".
+### P1. Ver la cartelera ✅ · Smoke
+Home (`/`) con la portada de marca y "Próximas salidas": **una tarjeta por propuesta** con al menos una salida publicada o cerrada a futuro (borradores, canceladas y pasadas no aparecen).
 
-### P2. Ver el detalle de una salida ⏳ fase 3 · Smoke
-Fotos, descripción, punto de encuentro, tarifas, cupo restante (solo descuentan las confirmadas) y botón **Reservar**.
+Cada tarjeta: foto de portada (sin fotos, la ilustración del puente), óvalo con día y mes, título, fecha y hora, "+N fechas más" si tiene otras, bajada, precio y lugares. La fecha que muestra es la primera que acepta reservas; si ninguna, la próxima.
+- **Precio:** un solo precio → "$7.000"; precios distintos o alguna tarifa gratis → "desde $X" (el menor pago); todas gratis → "Gratuita".
+- **Lugares** (solo descuentan las confirmadas): "Quedan N lugares" (amarilla con 5 o menos), "Queda 1 lugar", "Cupo completo" (todas las fechas llenas) o "Inscripción cerrada".
+- Ordenadas por la fecha que muestran. Toda la tarjeta lleva al detalle.
+- Sin salidas: "Se vienen nuevas salidas", con el Instagram del Chimi si está cargado.
 
-### P3. Reservar con participantes (y menores) ⏳ fase 3 · Smoke
-Formulario con contacto, participantes (uno por tarifa elegida), fecha de nacimiento por participante, aclaraciones y aviso de privacidad. Si hay un menor, la reserva exige el DNI de un adulto responsable (validado también en el servidor). Aviso: "Tu lugar queda confirmado cuando verifiquemos tu transferencia."
+**Tests:** `tests/e2e/publico/p1-cartelera.spec.ts`. La lógica, en `tests/unit/listings.test.ts`.
+
+### P2. Ver el detalle de una salida ✅ · Smoke
+`/propuestas/[id]`: galería (la portada primero, se desliza), título, bajada, "Dónde nos vemos", descripción, "Qué incluye", "Qué llevar" y "Para tener en cuenta" (los vacíos no se muestran).
+
+"Elegí tu fecha" (o "Fecha y tarifas" si hay una sola): cada próxima fecha publicada o cerrada, en orden, con sus tarifas, precios y lugares. **Reservar este día** solo en las fechas que aceptan reservas, y solo si las reservas están abiertas; si no, "Muy pronto vas a poder reservar tu lugar desde acá."
+
+Sin fechas próximas, inexistente o con un id inválido: "Esta salida ya no está disponible".
+
+**Tests:** `tests/e2e/publico/p2-detalle.spec.ts`. La lógica, en `tests/unit/proposal-detail.test.ts`.
+
+### P3. Reservar con participantes (y menores) ✅ · Smoke
+Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta reservas y las reservas están abiertas en la configuración).
+
+1. **¿Cuántos van?** Botones − y + por tarifa. Máximo: 20 personas o los lugares libres (cupo − confirmadas), lo que sea menor. Siempre queda al menos una persona. Los participantes se agrupan en el orden de las tarifas.
+2. **Quiénes van:** por persona, nombre y apellido, DNI (se acepta con puntos), fecha de nacimiento (dd/mm/aaaa) y aclaraciones opcionales. Si alguien es menor **el día de la salida**, aparece la etiqueta "Menor el día de la salida".
+3. **Adulto responsable** (solo con un menor): uno de los participantes mayores u "Otro adulto que no viaja" con su DNI. Si se saca a la persona elegida, la elección se borra.
+4. **Contacto:** nombre y apellido, WhatsApp (se acepta con `+54`, espacios o guiones; se guardan solo los números) y email opcional.
+5. **Resumen:** total y leyenda: "Tu lugar queda confirmado cuando verifiquemos tu transferencia." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). Aviso de privacidad desplegable y casilla de consentimiento obligatoria.
+6. **Enviar reserva:** se crea pendiente y se pasa a `/reserva/[id]`. El código secreto de la reserva queda en una cookie privada de esa página, nunca en la URL.
+
+Errores (debajo de cada campo; el foco va al primero y el error se va al corregir el campo):
+- "Escribí nombre y apellido." · "El DNI tiene que tener 7 u 8 números." · "Este DNI ya está en la persona N." · "Escribí la fecha de nacimiento como dd/mm/aaaa." (también si es futura)
+- "Escribí tu nombre y apellido." · "Escribí un teléfono con código de área, por ejemplo 342 512-3456." · "Revisá el email (o dejalo vacío)."
+- "Como va un menor, elegí quién es el adulto responsable." · "El DNI del adulto responsable tiene que tener 7 u 8 números." · "El adulto responsable tiene que ser mayor de 18 el día de la salida." · "Completá el DNI y la fecha de nacimiento del adulto responsable."
+- "Para reservar tenés que aceptar el uso de los datos."
+- Si se llena mientras se completaba: "Se completó el cupo de esta salida mientras completabas el formulario." No se crea nada.
+- Si el admin cambió las tarifas con el formulario abierto: "Cambiaron las tarifas de esta salida. Recargá la página para ver las actuales." No se crea nada.
+- Al sumar o sacar personas después de un error, los errores de cada persona se ocultan (las filas cambian de número).
+
+Al volver atrás desde la reserva recibida no aparece el formulario lleno: "Ya enviaste esta reserva", con **Ver mi reserva** y **Hacer otra reserva** (formulario vacío). Así no se manda dos veces la misma.
+
+Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscripción cerrada, o salida en borrador, cancelada, que ya empezó o inexistente ("Esta salida ya no está disponible").
+
+**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Comprobante en revisión", "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
+
+**Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 
 ### P4. Pagar y subir el comprobante ⏳ fase 4 · Smoke
 Resumen, monto total, alias y titular con botón para copiar el alias, y carga del comprobante (imagen o PDF).
 
-### P5. Reserva sin pago (total $0) ⏳ fases 3–4 · Smoke
-Si el total de la reserva es $0, no hay pago ni comprobante: la reserva queda pendiente y el admin la aprueba igual (con la misma regla de cupo).
+### P5. Reserva sin pago (total $0) ✅ parte pública · aprobación en fase 4 · Smoke
+Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin datos para transferir. Con una sola persona paga, ya hay que pagar. El admin la aprueba igual (con la misma regla de cupo) en la fase 4.
+
+**Tests:** `tests/e2e/publico/p5-sin-pago.spec.ts` (y la salida toda gratuita en P3).
 
 ### P6. Confirmación y aviso por WhatsApp ⏳ fases 4–5
 "Recibimos tu comprobante, te confirmamos por WhatsApp", con un botón que abre WhatsApp con el mensaje armado.
