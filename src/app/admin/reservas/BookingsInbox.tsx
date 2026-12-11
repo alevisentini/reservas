@@ -66,7 +66,7 @@ function InboxRow({ booking: b }: { booking: InboxItem }) {
     <li className="rounded-[14px] border-2 border-linea bg-white p-3">
       <Link
         href={`/admin/reservas/${b.id}`}
-        className="block font-semibold text-azul underline-offset-2 hover:underline"
+        className="flex min-h-11 items-center font-semibold text-azul underline-offset-2 hover:underline"
       >
         {b.contactName}
       </Link>

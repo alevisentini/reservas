@@ -79,7 +79,7 @@ export async function saveAdminNotes(
   }
   const { data, error } = await supabase
     .from("bookings")
-    .update({ admin_notes: notes || null })
+    .update({ admin_notes: notes }) // la columna es not null: vacío = ""
     .eq("id", id)
     .select("id");
   if (error) return { error: "No pudimos guardar las notas. Probá de nuevo.", done: null };

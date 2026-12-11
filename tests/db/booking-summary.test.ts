@@ -271,6 +271,12 @@ describe("booking_summary: pago", () => {
       await pay(b.id, status);
       expect(await state(b)).toMatchObject({ pay_block: "in_review", payment: { status } });
     }
+
+    // Un intento rechazado después no tapa el que está en revisión (si no, diría "intentá de nuevo" sin botón).
+    const reviewed = await makeBooking();
+    await pay(reviewed.id, "in_process");
+    await pay(reviewed.id, "rejected");
+    expect(await state(reviewed)).toMatchObject({ pay_block: "in_review", payment: { status: "in_process" } });
   });
 
   it("después de un pago rechazado o sin terminar se puede intentar de nuevo", async () => {

@@ -83,6 +83,13 @@ test("A9 · ficha con datos sensibles, aprobar una sin cargo y guardar notas", a
   await expect(page.getByRole("status").filter({ hasText: "Notas guardadas." })).toBeVisible();
   await open(page, `/admin/reservas/${id}`);
   await expect(page.getByLabel(/Notas internas/)).toHaveValue("Llamar el día antes.");
+
+  // Borrarlas también se guarda (la columna es not null: queda vacía).
+  await page.getByLabel(/Notas internas/).fill("");
+  await page.getByRole("button", { name: "Guardar notas" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Notas guardadas." })).toBeVisible();
+  await open(page, `/admin/reservas/${id}`);
+  await expect(page.getByLabel(/Notas internas/)).toHaveValue("");
 });
 
 test("A9 · rechazar con motivo y cancelar una confirmada", async ({ page }) => {

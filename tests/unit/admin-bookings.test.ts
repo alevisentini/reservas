@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInbox, classify, paymentTodo, type InboxBooking } from "../../src/lib/admin-bookings";
+import { buildInbox, classify, bookingTodo, type InboxBooking } from "../../src/lib/admin-bookings";
 
 const NOW = new Date("2026-12-11T13:00:00Z");
 const FUTURE = "2027-01-10T21:00:00Z";
@@ -19,43 +19,53 @@ const booking = (extra: Partial<InboxBooking> = {}): InboxBooking => ({
 });
 const paid = (status = "approved", amount = 7000) => ({ status, amount, currency: "ARS" });
 
-describe("paymentTodo", () => {
+describe("bookingTodo", () => {
   it("sin pagos aprobados no hay nada que hacer", () => {
-    expect(paymentTodo(booking())).toBeNull();
-    expect(paymentTodo(booking({ payments: [paid("rejected"), paid("refunded")] }))).toBeNull();
+    expect(bookingTodo(booking())).toBeNull();
+    expect(bookingTodo(booking({ payments: [paid("rejected"), paid("refunded")] }))).toBeNull();
   });
 
   it("pendiente con pago aprobado: sin lugar", () => {
-    expect(paymentTodo(booking({ payments: [paid()] }))).toMatch(/no había lugar/);
+    expect(bookingTodo(booking({ payments: [paid()] }))).toMatch(/no había lugar/);
   });
 
   it("pendiente con pago aprobado: otro monto o salida cancelada", () => {
-    expect(paymentTodo(booking({ payments: [paid("approved", 5000)] }))).toMatch(/monto distinto/);
-    expect(paymentTodo(booking({ payments: [{ status: "approved", amount: 7000, currency: "USD" }] }))).toMatch(
+    expect(bookingTodo(booking({ payments: [paid("approved", 5000)] }))).toMatch(/monto distinto/);
+    expect(bookingTodo(booking({ payments: [{ status: "approved", amount: 7000, currency: "USD" }] }))).toMatch(
       /monto distinto/,
     );
-    expect(
-      paymentTodo(booking({ payments: [paid()], outing: { ...booking().outing, status: "cancelled" } })),
-    ).toMatch(/salida está cancelada/);
+  });
+
+  it("salida cancelada: cancelar la reserva (y devolver si pagó), pendiente o confirmada", () => {
+    const outing = { ...booking().outing, status: "cancelled" };
+    expect(bookingTodo(booking({ outing, payments: [paid()] }))).toMatch(/cancelada. Cancelá la reserva y devolvé/);
+    expect(bookingTodo(booking({ outing, status: "confirmed", payments: [paid()] }))).toMatch(
+      /Cancelá la reserva y devolvé/,
+    );
+    expect(bookingTodo(booking({ outing, status: "confirmed", totalAmount: 0 }))).toMatch(
+      /Cancelá la reserva y avisale/,
+    );
+    expect(bookingTodo(booking({ outing, status: "cancelled" }))).toBeNull();
+    expect(classify(booking({ outing, status: "confirmed", payments: [paid()] }), NOW).group).toBe("review");
   });
 
   it("rechazada o cancelada con pago aprobado: devolver", () => {
-    expect(paymentTodo(booking({ status: "rejected", payments: [paid()] }))).toMatch(/rechazada. Devolvé/);
-    expect(paymentTodo(booking({ status: "cancelled", payments: [paid()] }))).toMatch(/cancelada. Devolvé/);
+    expect(bookingTodo(booking({ status: "rejected", payments: [paid()] }))).toMatch(/rechazada. Devolvé/);
+    expect(bookingTodo(booking({ status: "cancelled", payments: [paid()] }))).toMatch(/cancelada. Devolvé/);
   });
 
   it("confirmada: solo si pagó de más", () => {
-    expect(paymentTodo(booking({ status: "confirmed", payments: [paid()] }))).toBeNull();
-    expect(paymentTodo(booking({ status: "confirmed", payments: [paid(), paid()] }))).toMatch(/Pagó 2 veces/);
+    expect(bookingTodo(booking({ status: "confirmed", payments: [paid()] }))).toBeNull();
+    expect(bookingTodo(booking({ status: "confirmed", payments: [paid(), paid()] }))).toMatch(/Pagó 2 veces/);
   });
 
   it("reclamo o contracargo, en cualquier estado", () => {
-    expect(paymentTodo(booking({ status: "confirmed", payments: [paid("charged_back")] }))).toMatch(/contracargo/);
-    expect(paymentTodo(booking({ status: "confirmed", payments: [paid("in_mediation")] }))).toMatch(/reclamo/);
+    expect(bookingTodo(booking({ status: "confirmed", payments: [paid("charged_back")] }))).toMatch(/contracargo/);
+    expect(bookingTodo(booking({ status: "confirmed", payments: [paid("in_mediation")] }))).toMatch(/reclamo/);
   });
 
   it("ya devuelto: nada que hacer", () => {
-    expect(paymentTodo(booking({ status: "cancelled", payments: [paid("refunded")] }))).toBeNull();
+    expect(bookingTodo(booking({ status: "cancelled", payments: [paid("refunded")] }))).toBeNull();
   });
 });
 

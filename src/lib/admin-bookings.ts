@@ -52,20 +52,28 @@ export const NOTES_MAX = 2000;
 
 const REFUND ="Devolvé el dinero desde Mercado Pago.";
 
-/** Qué hacer con una reserva que tiene plata en juego, o null si no hay nada pendiente. */
-export function paymentTodo(b: Pick<InboxBooking, "status" | "totalAmount" | "outing" | "payments">): string | null {
+/**
+ * Qué tiene que hacer el admin con una reserva (plata en juego o salida cancelada), o null si
+ * no hay nada pendiente.
+ */
+export function bookingTodo(b: Pick<InboxBooking, "status" | "totalAmount" | "outing" | "payments">): string | null {
   const approved = b.payments.filter((p) => p.status === "approved");
   if (b.payments.some((p) => p.status === "in_mediation" || p.status === "charged_back")) {
     return "Mercado Pago abrió un reclamo o un contracargo: revisalo en Mercado Pago.";
+  }
+
+  // Cancelar una salida no cancela sus reservas: quedan acá hasta que el admin las cancele.
+  const active = b.status === "pending" || b.status === "confirmed";
+  if (active && (b.outing.status === "cancelled" || b.outing.status === "draft")) {
+    return approved.length
+      ? `La salida está cancelada. Cancelá la reserva y devolvé el dinero desde Mercado Pago.`
+      : "La salida está cancelada. Cancelá la reserva y avisale a quien reservó.";
   }
   if (approved.length === 0) return null;
 
   if (b.status === "pending") {
     if (approved.some((p) => p.currency !== "ARS" || p.amount !== b.totalAmount)) {
       return "Pagó un monto distinto del total: revisá el pago antes de aprobarla.";
-    }
-    if (b.outing.status === "cancelled" || b.outing.status === "draft") {
-      return `Pagó, pero la salida está cancelada. ${REFUND}`;
     }
     return "Pagó, pero no había lugar. Aprobala si se libera un lugar, o cancelala y devolvé el dinero.";
   }
@@ -77,7 +85,7 @@ export function paymentTodo(b: Pick<InboxBooking, "status" | "totalAmount" | "ou
 }
 
 export function classify(b: InboxBooking, now: Date): InboxItem {
-  const todo = paymentTodo(b);
+  const todo = bookingTodo(b);
   if (todo) return { ...b, group: "review", todo };
 
   const upcoming = new Date(b.outing.startsAt).getTime() > now.getTime();
@@ -92,7 +100,7 @@ const byOuting = (a: InboxBooking, b: InboxBooking) =>
   a.outing.startsAt.localeCompare(b.outing.startsAt) || byCreated(a, b);
 
 /**
- * Bandeja: primero lo que tiene plata para resolver, después las sin cargo para aprobar (por
+ * Bandeja: primero lo que hay que resolver (plata en juego o salida cancelada), después las sin cargo para aprobar (por
  * llegada), las pendientes de pago y las confirmadas (por fecha de la salida). Las de salidas
  * pasadas, rechazadas o canceladas sin nada pendiente no se listan.
  */

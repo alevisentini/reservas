@@ -230,10 +230,10 @@ Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar
 ### A9. Revisar reservas: aprobar, rechazar o cancelar ✅ · Smoke
 
 **Bandeja** (solapa **Reservas**, `/admin/reservas`). Cada reserva muestra contacto, salida, estado, personas, total y el estado del pago. Grupos, en este orden:
-1. **Para resolver**: hay plata en juego y algo que hacer. Cada una dice qué:
+1. **Para resolver**: hay plata en juego o la salida se canceló, y algo que hacer. Cada una dice qué:
    - pendiente con pago aprobado ("pagada sin lugar"): aprobarla si se libera un lugar, o cancelarla y devolver el dinero;
    - pendiente con pago de otro monto o moneda: revisar el pago antes de aprobarla;
-   - pendiente con pago aprobado y la salida cancelada: devolver el dinero;
+   - pendiente o confirmada de una salida cancelada (cancelar la salida no cancela sus reservas): cancelar la reserva y avisar, o devolver el dinero si pagó;
    - rechazada o cancelada con pago aprobado: devolver el dinero;
    - confirmada con más de un pago aprobado: devolver los de más;
    - reclamo o contracargo de Mercado Pago: revisarlo allá.
@@ -343,7 +343,7 @@ En la página de la reserva (`/reserva/[id]`), debajo del estado: **Pagar $X con
 1. El botón aparece solo si la reserva se puede pagar ahora (lo decide la base, `payment_block`): pendiente, con total mayor a $0, sin un pago aprobado ni en revisión, con las reservas abiertas, la salida publicada o cerrada y sin empezar, y con lugar para todos sus participantes. Si no, explica por qué cuando hace falta: "Ya no quedan lugares para todos los de esta reserva…", "La salida ya empezó…", "Esta salida ya no está disponible…", "Por ahora no se pueden hacer pagos…".
 2. Al tocarlo, el servidor vuelve a revisar todo con el código de la cookie, crea el pago en Mercado Pago (Checkout Pro) por el total de la base y manda a la persona a pagar. El link vence a los 30 minutos; no se aceptan pagos en efectivo; el pago queda aprobado o rechazado en el momento.
 3. Al terminar (o con "Volver al sitio"), Mercado Pago lleva a `/reserva/[id]/volver?payment_id=…`. Si quien vuelve tiene la cookie de la reserva, el servidor **consulta ese pago a Mercado Pago** y, si es de esta reserva, lo registra; después redirige a `/reserva/[id]` sin parámetros. Nunca usa el estado que viene en la URL.
-4. Además, Mercado Pago avisa a `/api/mercadopago/webhook` (solo en producción: no puede avisar a la PC). Se verifica la firma con la clave secreta del webhook, se consulta el pago y se registra. Sin firma válida: 401. Si falla la consulta o la base: 500, y Mercado Pago reintenta.
+4. Además, Mercado Pago avisa a `/api/mercadopago/webhook` (solo en producción: no puede avisar a la PC). Se verifica la firma con la clave secreta del webhook, se consulta el pago y se registra. Sin firma válida: 401. Si falla la consulta o la base, o la API todavía no devuelve el pago recién creado: 500, y Mercado Pago reintenta.
 5. Registrar un pago aprobado, en pesos y por el total **confirma la reserva** con el control de cupo atómico. Sin lugar (u otro monto, o salida cancelada) queda "Pago recibido": pagada sin confirmar, para el Chimi. Un pago rechazado deja la reserva pendiente y se puede volver a pagar.
 
 Errores: sin credenciales de Mercado Pago en el servidor, "Todavía no se puede pagar online. Escribile al Chimi."; si Mercado Pago no responde, "No pudimos conectarnos con Mercado Pago. Probá de nuevo en un ratito."

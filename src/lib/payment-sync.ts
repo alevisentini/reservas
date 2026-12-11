@@ -157,6 +157,8 @@ export async function handleWebhook(
 
   try {
     const result = await deps.sync(dataId);
+    // Recién creado, la API a veces todavía no lo devuelve (404): que Mercado Pago reintente.
+    if (!result.ok && result.reason === "not_found") return { status: 500, body: "retry" };
     return { status: 200, body: result.ok ? result.result : result.reason };
   } catch (e) {
     deps.log(`No se pudo registrar el pago ${dataId}: ${e instanceof Error ? e.message : "error"}`);

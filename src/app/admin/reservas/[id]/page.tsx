@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { HydrationMark } from "@/components/HydrationMark";
-import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL, paymentTodo } from "@/lib/admin-bookings";
+import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL, bookingTodo } from "@/lib/admin-bookings";
 import { requireAdmin } from "@/lib/auth";
 import { isMinorOn } from "@/lib/booking-form";
 import { formatOutingDate, formatPrice } from "@/lib/format";
@@ -37,7 +37,8 @@ function formatBirth(iso: string) {
   return `${d}/${m}/${y}`;
 }
 
-const amount = (n: number) => (n === 0 ? "$0" : formatPrice(n));
+// Nunca "$0" en pantalla (ESPECIFICACION 9 bis): las tarifas dicen "Gratuita" y el total "Sin cargo".
+const amount = formatPrice;
 
 async function BookingDetailView({ params }: { params: PageProps<"/admin/reservas/[id]">["params"] }) {
   const { id } = await params;
@@ -57,7 +58,7 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
 
   const outingDate = formatOutingDate(b.outing.startsAt);
   const outingDay = toArgentinaFields(b.outing.startsAt).date;
-  const todo = paymentTodo(b);
+  const todo = bookingTodo(b);
   const paid = b.payments.some((p) => p.status === "approved");
   const phone = b.contactPhone;
 
@@ -68,7 +69,7 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
       </Link>
       <h1 className="font-titulo text-2xl text-azul">{b.contactName}</h1>
       <p className="text-[17px] text-tinta">
-        <Link href={`/admin/salidas/${b.outing.id}`} className="text-azul underline">
+        <Link href={`/admin/salidas/${b.outing.id}`} className="inline-flex min-h-11 items-center text-azul underline">
           {b.outing.title}
         </Link>{" "}
         · {outingDate}
@@ -81,7 +82,7 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
           <span className={`rounded-full px-2.5 py-0.5 font-semibold ${STATUS_PILL[b.status]}`}>
             {BOOKING_STATUS_LABEL[b.status]}
           </span>
-          <span className="text-tinta">Total {amount(b.totalAmount)}</span>
+          <span className="text-tinta">{b.totalAmount === 0 ? "Sin cargo" : `Total ${amount(b.totalAmount)}`}</span>
           {b.confirmedAt ? (
             <span className="text-gris">
               Confirmada el {formatOutingDate(b.confirmedAt)}

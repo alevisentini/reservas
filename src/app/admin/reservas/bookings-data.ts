@@ -12,7 +12,7 @@ type InboxRow = {
   contact_name: string;
   outing: { id: string; starts_at: string; status: string; proposal: { title: string } | null } | null;
   participants: { count: number }[];
-  payments: { status: string; amount: number | string; currency: string }[];
+  payments: { status: string; amount: number | string; currency: string; created_at: string }[];
 };
 
 const toPayment = (p: InboxRow["payments"][number]) => ({
@@ -29,7 +29,7 @@ export async function loadInboxBookings(supabase: SupabaseClient): Promise<Inbox
       .select(
         "id, status, total_amount, created_at, contact_name, " +
           "outing:outings(id, starts_at, status, proposal:proposals(title)), " +
-          "participants(count), payments(status, amount, currency)",
+          "participants(count), payments(status, amount, currency, created_at)",
       )
       .order("created_at")
       .order("id")
@@ -50,7 +50,8 @@ export async function loadInboxBookings(supabase: SupabaseClient): Promise<Inbox
       status: r.outing?.status ?? "cancelled",
       title: r.outing?.proposal?.title ?? "Propuesta",
     },
-    payments: r.payments.map(toPayment),
+    // En orden de llegada: la bandeja muestra el último (PostgREST no ordena los embebidos).
+    payments: [...r.payments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toPayment),
   }));
 }
 

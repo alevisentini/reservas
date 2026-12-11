@@ -212,6 +212,11 @@ describe("handleWebhook", () => {
     expect(d.log).toHaveBeenCalledWith(expect.stringContaining("Mercado Pago caído"));
   });
 
+  it("un pago que la API todavía no devuelve (404): 500 para que Mercado Pago reintente", async () => {
+    const d = deps(async () => ({ ok: false, reason: "not_found" }));
+    expect(await handleWebhook(request({}), d)).toEqual({ status: 500, body: "retry" });
+  });
+
   it("un pago que no es de una reserva: 200 (no se reintenta)", async () => {
     const d = deps(async () => ({ ok: false, reason: "not_a_booking" }));
     expect(await handleWebhook(request({}), d)).toEqual({ status: 200, body: "not_a_booking" });
