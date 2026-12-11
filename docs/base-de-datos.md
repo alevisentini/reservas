@@ -14,82 +14,9 @@ Las reglas de negocio están en [`ESPECIFICACION.md`](../ESPECIFICACION.md); los
 
 ## Diagrama
 
-```mermaid
-erDiagram
-  auth_users ||--o| admins : "es admin"
-  proposals ||--o{ proposal_photos : "galería"
-  proposals ||--o{ outings : "tiene salidas"
-  outings ||--o{ fares : "tarifas"
-  outings ||--o{ bookings : "reservas"
-  bookings ||--|{ participants : "participantes"
-  fares ||--o{ participants : "tarifa elegida"
-  auth_users ||--o{ bookings : "confirmó"
-  outings ||--o{ outing_audit : "registro"
-  bookings ||--o{ booking_audit : "registro"
-  bookings ||--o{ payments : "pagos"
+![Diagrama de la base de datos: tablas, columnas principales y relaciones](diagramas/base-de-datos.svg)
 
-  proposals {
-    uuid id PK
-    text title
-    text cover_photo_path
-  }
-  proposal_photos {
-    uuid id PK
-    uuid proposal_id FK
-    text path
-    smallint position
-  }
-  outings {
-    uuid id PK
-    uuid proposal_id FK
-    timestamptz starts_at
-    integer capacity
-    outing_status status
-  }
-  fares {
-    uuid id PK
-    uuid outing_id FK
-    text name
-    integer price
-    smallint position
-  }
-  bookings {
-    uuid id PK
-    uuid outing_id FK
-    booking_status status
-    integer total_amount
-    text guardian_dni
-    text access_token_hash
-  }
-  participants {
-    uuid id PK
-    uuid booking_id FK
-    uuid fare_id FK
-    text dni
-    date birth_date
-    smallint position
-  }
-  admins {
-    uuid user_id PK
-  }
-  app_config {
-    smallint id PK
-  }
-  outing_audit {
-    bigint id PK
-    uuid outing_id
-  }
-  booking_audit {
-    bigint id PK
-    uuid booking_id
-  }
-  payments {
-    uuid id PK
-    uuid booking_id FK
-    text mp_payment_id
-    text status
-  }
-```
+Fuente del diagrama: [`diagramas/base-de-datos.mmd`](diagramas/base-de-datos.mmd) (Mermaid). Al cambiar tablas o relaciones, editar ese archivo y correr `npm run docs:diagrams`, que vuelve a dibujar el `.svg`. Se muestra como imagen porque GitHub no siempre dibuja los bloques Mermaid.
 
 `outing_audit.outing_id` y `booking_audit.booking_id` **no** son claves foráneas a propósito: el registro tiene que sobrevivir aunque la salida o la reserva se borre.
 

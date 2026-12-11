@@ -13,7 +13,8 @@
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs"
+    "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
+    "docs:diagrams": "node scripts/render-diagrams.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

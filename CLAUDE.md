@@ -31,7 +31,7 @@ Next.js 16: el middleware se llama **proxy** (`src/proxy.ts`). Ante dudas de API
 - Antes de un cambio grande, explicar el plan en pocas líneas y esperar confirmación.
 - Commits chicos y descriptivos en git.
 - Migraciones de base de datos versionadas en el repo. No cambiar la base a mano.
-- El esquema está documentado en `docs/base-de-datos.md`: al agregar una migración, actualizarlo en el mismo commit.
+- El esquema está documentado en `docs/base-de-datos.md`: al agregar una migración, actualizarlo en el mismo commit. Si cambian tablas o relaciones, actualizar también `docs/diagramas/base-de-datos.mmd` y correr `npm run docs:diagrams` (GitHub no dibuja bien los bloques Mermaid: los documentos muestran el `.svg`).
 - Sin dependencias nuevas sin justificarlas.
 
 ## Reglas críticas (con tests obligatorios)
