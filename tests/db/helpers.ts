@@ -1,4 +1,6 @@
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 type LocalEnv = { url: string; anonKey: string; serviceKey: string };
@@ -33,6 +35,31 @@ export function localEnv(): LocalEnv {
 }
 
 const noSession = { auth: { persistSession: false, autoRefreshToken: false } };
+
+/**
+ * Clave de sincronización de pagos para los tests. Si `.env.local` ya tiene
+ * PAYMENT_SYNC_KEY (la que usa `npm run dev`), se usa esa: así cargar su hash en la base
+ * local no rompe el desarrollo. Si no, una clave fija de prueba.
+ */
+export function paymentSyncKey(): string {
+  let fromFile: string | undefined;
+  try {
+    const env = readFileSync(".env.local", "utf8");
+    fromFile = env.match(/^PAYMENT_SYNC_KEY=([0-9a-f]{64})\s*$/m)?.[1];
+  } catch {
+    // Sin .env.local: clave de prueba.
+  }
+  return fromFile ?? "0".repeat(48) + "7e57c1a7e57c1a7e";
+}
+
+/** Carga en la base local el hash de la clave de pagos de los tests. */
+export async function installPaymentSyncKey(): Promise<string> {
+  const key = paymentSyncKey();
+  const hash = createHash("sha256").update(key).digest("hex");
+  const { error } = await serviceClient().rpc("set_payment_sync_key", { p_key_hash: hash });
+  if (error) throw error;
+  return key;
+}
 
 export function anonClient(): SupabaseClient {
   const { url, anonKey } = localEnv();
