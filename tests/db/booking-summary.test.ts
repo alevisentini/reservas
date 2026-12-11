@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { anonClient, serviceClient } from "./helpers";
 
 // Fase 3: booking_summary, la página "reserva recibida" de quien reservó.
@@ -88,7 +88,8 @@ describe("booking_summary", () => {
       total_amount: 7000,
       created_at: expect.any(String),
       contact_name: "Ana Pérez",
-      receipt_uploaded: false,
+      payment: null,
+      pay_block: expect.toBeOneOf([null, "closed"]), // según el interruptor de reservas
       rejection_reason: null,
       outing: {
         id: outingId,
@@ -126,19 +127,14 @@ describe("booking_summary", () => {
     expect(data).toBeNull();
   });
 
-  it("muestra el motivo solo si está rechazada, y si llegó el comprobante", async () => {
-    const rejected = await makeBooking({
-      status: "rejected",
-      rejection_reason: "El comprobante no se lee.",
-      receipt_path: "x/comprobante.jpg",
-      operation_number: `op-${newToken().slice(0, 12)}`,
-    });
+  it("muestra el motivo solo si está rechazada", async () => {
+    const rejected = await makeBooking({ status: "rejected", rejection_reason: "Los datos no coinciden." });
     const { data } = await summary(rejected.id, rejected.token);
-    expect(data).toMatchObject({
-      status: "rejected",
-      rejection_reason: "El comprobante no se lee.",
-      receipt_uploaded: true,
-    });
+    expect(data).toMatchObject({ status: "rejected", rejection_reason: "Los datos no coinciden." });
+
+    const cancelled = await makeBooking({ status: "cancelled", rejection_reason: "Nota vieja" });
+    const { data: other } = await summary(cancelled.id, cancelled.token);
+    expect(other).toMatchObject({ status: "cancelled", rejection_reason: null });
   });
 
   it("dentro de una tarifa, los participantes salen en el orden en que se cargaron", async () => {
@@ -198,5 +194,118 @@ describe("booking_summary", () => {
         .update({ bookings_enabled: config?.bookings_enabled === true })
         .eq("id", 1);
     }
+  });
+});
+
+describe("booking_summary: pago", () => {
+  let enabledBefore = false;
+  let payments = Date.now() * 10;
+
+  beforeAll(async () => {
+    const { data } = await service.from("app_config").select("bookings_enabled").eq("id", 1).single();
+    enabledBefore = data?.bookings_enabled === true;
+    await service.from("app_config").update({ bookings_enabled: true }).eq("id", 1);
+  });
+  afterAll(async () => {
+    await service.from("app_config").update({ bookings_enabled: enabledBefore }).eq("id", 1);
+  });
+
+  async function makeOuting(extra: Record<string, unknown> = {}) {
+    return (
+      await insertOne<{ id: string }>("outings", {
+        proposal_id: proposalId,
+        starts_at: STARTS_AT,
+        capacity: 20,
+        status: "published",
+        ...extra,
+      })
+    ).id;
+  }
+
+  /** Pago cargado con la service_role (como lo dejaría record_payment). */
+  const pay = (bookingId: string, status: string) =>
+    insertOne("payments", {
+      booking_id: bookingId,
+      mp_payment_id: String(payments++),
+      status,
+      amount: 7000,
+      currency: "ARS",
+    });
+
+  async function state(b: { id: string; token: string }) {
+    const { data, error } = await summary(b.id, b.token);
+    if (error) throw error;
+    return data as { pay_block: string | null; payment: { status: string } | null };
+  }
+
+  it("una pendiente con total y lugar se puede pagar", async () => {
+    expect(await state(await makeBooking())).toMatchObject({ pay_block: null, payment: null });
+  });
+
+  it("con las reservas cerradas no se paga", async () => {
+    const b = await makeBooking();
+    await service.from("app_config").update({ bookings_enabled: false }).eq("id", 1);
+    try {
+      expect((await state(b)).pay_block).toBe("closed");
+    } finally {
+      await service.from("app_config").update({ bookings_enabled: true }).eq("id", 1);
+    }
+  });
+
+  it("sin cargo y no pendientes no se pagan", async () => {
+    expect((await state(await makeBooking({ total_amount: 0 }))).pay_block).toBe("free");
+    for (const status of ["confirmed", "cancelled"]) {
+      expect((await state(await makeBooking({ status }))).pay_block).toBe("not_pending");
+    }
+  });
+
+  it("con un pago aprobado o en revisión no se vuelve a pagar", async () => {
+    const paid = await makeBooking();
+    await pay(paid.id, "rejected");
+    await pay(paid.id, "approved");
+    await pay(paid.id, "rejected"); // un intento posterior no tapa el aprobado
+    expect(await state(paid)).toMatchObject({ pay_block: "paid", payment: { status: "approved" } });
+
+    for (const status of ["in_process", "authorized", "in_mediation"]) {
+      const b = await makeBooking();
+      await pay(b.id, status);
+      expect(await state(b)).toMatchObject({ pay_block: "in_review", payment: { status } });
+    }
+  });
+
+  it("después de un pago rechazado o sin terminar se puede intentar de nuevo", async () => {
+    for (const status of ["rejected", "cancelled", "pending"]) {
+      const b = await makeBooking();
+      await pay(b.id, status);
+      expect(await state(b)).toMatchObject({ pay_block: null, payment: { status, status_detail: "" } });
+    }
+  });
+
+  it("salida cancelada o que ya empezó", async () => {
+    const outing = await makeOuting();
+    const cancelled = await makeBooking({ outing_id: outing });
+    await service.from("outings").update({ status: "cancelled" }).eq("id", outing);
+    expect((await state(cancelled)).pay_block).toBe("outing_unavailable");
+
+    const started = await makeBooking({ outing_id: await makeOuting({ starts_at: "2020-01-01T10:00:00-03:00" }) });
+    expect((await state(started)).pay_block).toBe("started");
+  });
+
+  it("una salida cerrada con lugar se puede pagar", async () => {
+    const b = await makeBooking({ outing_id: await makeOuting({ status: "closed" }) });
+    expect((await state(b)).pay_block).toBeNull();
+  });
+
+  it("sin lugar para todos sus participantes (por confirmadas) no se paga", async () => {
+    const outing = await makeOuting({ capacity: 3 });
+    await makeBooking({ outing_id: outing, status: "confirmed" }); // 2 lugares
+    const b = await makeBooking({ outing_id: outing }); // 2 participantes, queda 1
+    expect((await state(b)).pay_block).toBe("no_place");
+  });
+
+  it("payment_block no se puede llamar desde la API", async () => {
+    const b = await makeBooking();
+    const { error } = await anon.rpc("payment_block", { p_booking_id: b.id });
+    expect(error).not.toBeNull();
   });
 });

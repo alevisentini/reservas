@@ -60,7 +60,7 @@ test.describe("P5 · reserva sin pago", () => {
     // (Filtrado por texto: en desarrollo Next suma su propio role="status".)
     await expect(page.getByRole("status").filter({ hasText: /^Esta reserva no se paga/ })).toBeVisible();
     await expect(shown(page, "Sin cargo")).toBeVisible();
-    await expect(shown(page, /datos para transferir/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /con Mercado Pago/ }).filter({ visible: true })).toHaveCount(0);
 
     const b = await bookingById(id);
     expect(b).toMatchObject({ status: "pending", total_amount: 0 });
@@ -75,12 +75,15 @@ test.describe("P5 · reserva sin pago", () => {
     await fillPerson(page, 1, adult());
     await fillContact(page, { name: contactName() });
     await expect(page.getByText("Total $5.000")).toBeVisible();
-    await expect(page.getByText("Tu lugar queda confirmado cuando verifiquemos tu transferencia.")).toBeVisible();
+    await expect(page.getByText("Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago.")).toBeVisible();
     await acceptPrivacy(page);
     await submit(page);
 
     const id = await expectBookingCreated(page);
     await expect(shown(page, "Pendiente de pago")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Pagar $5.000 con Mercado Pago" }).filter({ visible: true }),
+    ).toBeVisible();
     expect((await bookingById(id)).total_amount).toBe(5000);
   });
 });

@@ -26,9 +26,9 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
-| P4 | Pagar y subir el comprobante | Público | ⏳ fase 4 | Sí |
+| P4 | Pagar con Mercado Pago | Público | 🚧 fase 4: iniciar el pago ✅ · registrarlo al volver ⏳ | Sí |
 | P5 | Reserva sin pago (total $0) | Público | ✅ parte pública · aprobación en fase 4 | Sí |
-| P6 | Confirmación y aviso por WhatsApp | Público | ⏳ fases 4–5 | No |
+| P6 | Aviso por WhatsApp | Público | ⏳ fase 5 | No |
 
 ## Pantallas
 
@@ -37,7 +37,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/` | Portada y cartelera de próximas salidas (una tarjeta por propuesta) | Público |
 | `/propuestas/[id]` | Detalle de una propuesta con sus próximas fechas | Público |
 | `/reservar/[id de la salida]` | Formulario de reserva | Público |
-| `/reserva/[id de la reserva]` | Reserva recibida: resumen y estado (el pago llega en la fase 4) | Quien reservó (cookie con el código de la reserva) |
+| `/reserva/[id de la reserva]` | Reserva recibida: resumen, estado y botón para pagar con Mercado Pago | Quien reservó (cookie con el código de la reserva) |
 | `/admin/login` | Ingreso al panel | Público |
 | `/admin` | Panel, solapa **Salidas**: lista de salidas | Admin |
 | `/admin/propuestas` | Panel, solapa **Propuestas**: lista de propuestas | Admin |
@@ -224,10 +224,9 @@ Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar
 ### A9. Revisar reservas: aprobar o rechazar ⏳ fase 4 · Smoke
 
 Según la especificación (sección 5 y pantalla admin 3):
-- Bandeja de reservas pendientes, ordenadas por llegada del comprobante, con el comprobante junto a los datos.
-- **Aprobar:** revisa el cupo de forma atómica en la base. Si no alcanza, bloquea y avisa "faltan X lugares".
-- **Rechazar:** el admin escribe el motivo.
-- Se rechazan comprobantes con un número de operación ya usado.
+- Bandeja de reservas: primero las pagadas sin lugar, después las de total $0 por aprobar y las pendientes de pago, con los datos del pago junto a los de la reserva.
+- **Aprobar:** revisa el cupo de forma atómica en la base (`approve_booking`, ya hecho en la base). Si no alcanza, bloquea y avisa "Faltan N lugares…".
+- **Rechazar:** el admin escribe el motivo. **Cancelar:** las devoluciones se hacen desde Mercado Pago.
 
 Se detalla al implementarlo.
 
@@ -268,7 +267,7 @@ Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta rese
 2. **Quiénes van:** por persona, nombre y apellido, DNI (se acepta con puntos), fecha de nacimiento (dd/mm/aaaa) y aclaraciones opcionales. Si alguien es menor **el día de la salida**, aparece la etiqueta "Menor el día de la salida".
 3. **Adulto responsable** (solo con un menor): uno de los participantes mayores u "Otro adulto que no viaja" con su DNI. Si se saca a la persona elegida, la elección se borra.
 4. **Contacto:** nombre y apellido, WhatsApp (se acepta con `+54`, espacios o guiones; se guardan solo los números) y email opcional.
-5. **Resumen:** total y leyenda: "Tu lugar queda confirmado cuando verifiquemos tu transferencia." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). Aviso de privacidad desplegable y casilla de consentimiento obligatoria.
+5. **Resumen:** total y leyenda: "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). Aviso de privacidad desplegable y casilla de consentimiento obligatoria.
 6. **Enviar reserva:** se crea pendiente y se pasa a `/reserva/[id]`. El código secreto de la reserva queda en una cookie privada de esa página, nunca en la URL.
 
 Errores (debajo de cada campo; el foco va al primero y el error se va al corregir el campo):
@@ -284,23 +283,31 @@ Al volver atrás desde la reserva recibida no aparece el formulario lleno: "Ya e
 
 Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscripción cerrada, o salida en borrador, cancelada, que ya empezó o inexistente ("Esta salida ya no está disponible").
 
-**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Comprobante en revisión", "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
+**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Pago en revisión", "Pago rechazado", "Pago recibido" (pagada pero sin confirmar: la revisa el Chimi), "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. El pago se explica en P4. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
 
 **Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 
-### P4. Pagar y subir el comprobante ⏳ fase 4 · Smoke
-Resumen, monto total, alias y titular con botón para copiar el alias, y carga del comprobante (imagen o PDF).
+### P4. Pagar con Mercado Pago 🚧 fase 4 · Smoke
+En la página de la reserva (`/reserva/[id]`), debajo del estado: **Pagar $X con Mercado Pago**.
+
+1. El botón aparece solo si la reserva se puede pagar ahora (lo decide la base, `payment_block`): pendiente, con total mayor a $0, sin un pago aprobado ni en revisión, con las reservas abiertas, la salida publicada o cerrada y sin empezar, y con lugar para todos sus participantes. Si no, explica por qué cuando hace falta: "Ya no quedan lugares para todos los de esta reserva…", "La salida ya empezó…", "Esta salida ya no está disponible…", "Por ahora no se pueden hacer pagos…".
+2. Al tocarlo, el servidor vuelve a revisar todo con el código de la cookie, crea el pago en Mercado Pago (Checkout Pro) por el total de la base y manda a la persona a pagar. El link vence a los 30 minutos; no se aceptan pagos en efectivo; el pago queda aprobado o rechazado en el momento.
+3. Al terminar, Mercado Pago vuelve a `/reserva/[id]`. ⏳ Paso 4 de la fase 4: registrar el pago (aviso de Mercado Pago y vuelta de la persona) y confirmar la reserva.
+
+Errores: sin credenciales de Mercado Pago en el servidor, "Todavía no se puede pagar online. Escribile al Chimi."; si Mercado Pago no responde, "No pudimos conectarnos con Mercado Pago. Probá de nuevo en un ratito."
+
+**Tests:** `tests/e2e/publico/p3-reserva-recibida.spec.ts` (el botón en cada estado y el aviso sin credenciales), `tests/unit/payment.test.ts` (el pedido a Mercado Pago, sin red) y, en la base, `tests/db/booking-summary.test.ts` (cuándo se puede pagar), `tests/db/payments.test.ts` y `tests/db/approve-booking.test.ts`.
 
 ### P5. Reserva sin pago (total $0) ✅ parte pública · aprobación en fase 4 · Smoke
-Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin datos para transferir. Con una sola persona paga, ya hay que pagar. El admin la aprueba igual (con la misma regla de cupo) en la fase 4.
+Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin botón de pago. Con una sola persona paga, ya hay que pagar. El admin la aprueba igual (con la misma regla de cupo) en la fase 4.
 
 **Tests:** `tests/e2e/publico/p5-sin-pago.spec.ts` (y la salida toda gratuita en P3).
 
-### P6. Confirmación y aviso por WhatsApp ⏳ fases 4–5
-"Recibimos tu comprobante, te confirmamos por WhatsApp", con un botón que abre WhatsApp con el mensaje armado.
+### P6. Aviso por WhatsApp ⏳ fase 5
+En la página de la reserva, un botón que abre WhatsApp con un mensaje armado para el Chimi.
 
 ---
 
 ## Pendiente de decisión
 
-- **Datos de pago y contacto** (alias, titular, CVU, WhatsApp, Instagram): la base los tiene en `app_config`, pero la especificación no define en qué pantalla los edita el admin. Hay que decidirlo antes de la fase 4.
+- **Datos de contacto** (WhatsApp, Instagram): la base los tiene en `app_config`, pero la especificación no define en qué pantalla los edita el admin. Plan de la fase 4: una pantalla del admin para eso y para abrir o cerrar las reservas. Alias, titular y CVU ya no se usan (el pago es con Mercado Pago).

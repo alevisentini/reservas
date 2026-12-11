@@ -249,9 +249,10 @@ Las funciones del admin son `security invoker`: corren con los permisos de quien
 | `outing_availability()` → (outing_id, capacity, confirmed, available) | público y admin | Cupo de cada salida publicada o cerrada: total, confirmados y disponibles. **Solo conteos, nunca datos de personas.** Es `security definer` porque el público no puede leer reservas. Es la única fórmula de cupo: la usan `upcoming_outings` y `create_booking`. |
 | `upcoming_outings(p_proposal_id?)` → (outing_id, proposal_id, starts_at, status, available, bookable) | público y admin | Próximas salidas de la cartelera: publicadas o cerradas, con fecha futura, ordenadas por fecha; opcionalmente de una sola propuesta. `bookable` = publicada y con lugar (la misma regla que aplica `create_booking`; el interruptor general se lee aparte en `app_config`). Solo conteos. |
 | `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni, p_consent)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, access_token, total_amount}`. |
-| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, si llegó el comprobante, el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
+| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, el pago que define cómo sigue (`payment`: estado y detalle de Mercado Pago; uno aprobado si hay, si no el último), si se puede pagar (`pay_block`, de `payment_block`), el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
 | `record_payment(p_key, p_mp_payment_id, p_booking_id, p_status, p_status_detail, p_amount, p_currency, p_payment_method, p_approved_at)` → jsonb | el servidor (con la clave de pagos) | Registra un pago de Mercado Pago y, si quedó aprobado, intenta confirmar la reserva. Ver "Reglas de `record_payment`" abajo. |
 | `approve_booking(p_booking_id)` | admin | Aprueba una reserva **pendiente**. El cupo lo controla el trigger `bookings_confirm_check`. Errores: `CH001` (no existe o no está pendiente), `CH002` (faltan lugares), `CH003` (salida cancelada o en borrador). |
+| `payment_block(p_booking_id)` → text | interna (sin permiso desde la API) | Si una reserva se puede pagar ahora: `null`, o el motivo. Ver "Cuándo se puede pagar" abajo. La usa `booking_summary`. |
 | `set_payment_sync_key(p_key_hash)` | solo `service_role` y SQL Editor | Carga o cambia el hash de la clave de pagos. |
 | `outing_confirmed_counts()` → (outing_id, confirmed) | admin | Participantes confirmados por salida, para el panel. |
 | `save_outing(p_outing_id, p_proposal_id, p_starts_at, p_capacity, p_fares)` → uuid | admin | Crea (`p_outing_id` nulo, nace en borrador) o edita una salida **con sus tarifas** en una transacción. `p_fares` es un JSON `[{id?, name, price}]` en orden. Ver "Reglas de `save_outing`" abajo. |
@@ -319,6 +320,20 @@ La llama el servidor (rol `anon`, sin sesión) después de consultar el pago a l
   - `unknown_booking`: la referencia no es una reserva; no guarda nada.
 - En los casos `no_place`, `not_confirmable`, `not_pending`, `mismatch` y en los pagos de más, el dinero está cobrado: lo resuelve el admin (devolución desde Mercado Pago).
 
+**Cuándo se puede pagar (`payment_block`)**
+
+Una sola regla para la página de la reserva (mostrar el botón) y para el servidor (antes de crear el pago en Mercado Pago). Devuelve `null` si se puede, o el primer motivo que encuentra, en este orden:
+- `not_pending`: la reserva no está pendiente (o no existe);
+- `free`: total $0, la aprueba el admin;
+- `paid`: ya tiene un pago `approved`;
+- `in_review`: tiene un pago `in_process`, `authorized` o `in_mediation` (no pagar dos veces). Un pago `rejected`, `cancelled` o `pending` no bloquea: se puede volver a intentar;
+- `closed`: las reservas están cerradas (`app_config.bookings_enabled`);
+- `outing_unavailable`: la salida está cancelada o en borrador (una cerrada sí se puede pagar: la reserva es de antes);
+- `started`: la salida ya empezó;
+- `no_place`: los confirmados más los participantes de esta reserva superan el cupo.
+
+No garantiza el lugar (eso lo hace la confirmación): solo evita mandar a pagar cuando ya se sabe que no se va a poder confirmar.
+
 **Clave de pagos**
 - Es un valor aleatorio de 32 bytes en hexadecimal. Va en la variable de entorno `PAYMENT_SYNC_KEY` del servidor (nunca con prefijo `NEXT_PUBLIC_`). En la base queda solo su hash.
 - **Producción:** se genera en la PC y en el SQL Editor se carga solo el hash: `select public.set_payment_sync_key('<hash sha256 en hexadecimal>');`.
@@ -384,7 +399,8 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | Rechazo con motivo | check `bookings_rejection_reason_required` | — (fase 4) |
 | Registro de quién y cuándo | triggers de auditoría | — |
 | Datos de personas solo para el admin | RLS en `bookings`/`participants`, bucket privado | — |
-| Reservas cerradas hasta la fase 4 | `create_booking` lee `app_config.bookings_enabled` | oculta "Reservar" |
+| Reservas cerradas hasta la fase 4 | `create_booking` y `payment_block` leen `app_config.bookings_enabled` | oculta "Reservar" y el botón de pago |
+| Pagar solo cuando se puede (pendiente, con total, sin pago aprobado ni en revisión, salida sin empezar, con lugar) | `payment_block` | muestra el botón solo si `pay_block` es `null` y lo revisa de nuevo antes de crear el pago |
 | Menor ⇒ adulto responsable | `create_booking` | valida el formulario (fase 3) |
 | Consentimiento del uso de los datos | `create_booking` (`p_consent`) | casilla obligatoria en el formulario |
 | Total de la reserva | `create_booking` lo calcula | muestra |
@@ -410,3 +426,4 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | `20261211010000_booking_review_fixes.sql` | Revisión de la fase 3: `participants.position`, `clean_line` y `clean_text`, `create_booking` con `p_consent`, limpieza de textos y código de error `CH001`; `booking_summary` en el orden de carga. |
 | `20261211020000_clean_functions_private.sql` | Saca a `anon` y `authenticated` el permiso de ejecutar `clean_line` y `clean_text` (Supabase se lo da a cada rol, no solo a `public`). |
 | `20261211030000_payments_and_approval.sql` | Fase 4: trigger `bookings_confirm_check` (cupo atómico al confirmar), `approve_booking`, tabla `payments`, esquema `private` con la clave de pagos, `set_payment_sync_key` y `record_payment`. |
+| `20261211040000_booking_payment_start.sql` | Fase 4: `payment_block` (cuándo se puede pagar) y `booking_summary` con el último pago y el bloqueo, en lugar del comprobante. |

@@ -78,7 +78,10 @@ Decidido al arrancar la fase 4 (reemplaza la transferencia con comprobante y la 
 - **Confirmación automática:** cuando Mercado Pago aprueba el pago, la reserva se confirma sola con el mismo control de cupo atómico que la aprobación del admin (sección 5). Si justo no hay lugar, queda **"Pagada sin lugar"**: pendiente, con el pago aprobado, primera en la bandeja del admin.
 - **Cómo se entera la app:** por el aviso de Mercado Pago (webhook, con la firma verificada) y cuando la persona vuelve a su reserva. En los dos casos el estado y el monto se consultan a Mercado Pago; nunca se confía en lo que llega en el aviso o en la dirección de vuelta. Cada pago se registra una sola vez.
 - **Controles:** el pago tiene que ser de esa reserva, en pesos y por el total. Si no coincide, no confirma y queda para el admin.
-- **Pago rechazado o en proceso:** la reserva sigue pendiente y la persona puede volver a intentar.
+- **Medios de pago:** sin efectivo (Rapipago, Pago Fácil) ni cajeros, porque tardan días en acreditarse. El pago queda aprobado o rechazado en el momento (modo binario de Mercado Pago).
+- **Link de pago:** vence a los 30 minutos. Si vence, la persona genera otro desde su reserva, y se revisa de nuevo que se pueda pagar.
+- **Cuándo se puede pagar:** la reserva está pendiente, con total mayor a $0, sin un pago aprobado ni en revisión, con las reservas abiertas, la salida publicada o cerrada y sin empezar, y con lugar para todos sus participantes (por confirmadas). Si no, la página explica por qué y no muestra el botón.
+- **Pago rechazado o en proceso:** la reserva sigue pendiente. Si fue rechazado, la persona puede volver a intentar; si está en revisión, no puede pagar de nuevo hasta que se resuelva.
 - **Total $0:** no pasa por Mercado Pago; queda pendiente y el admin la aprueba.
 - **Devoluciones:** fuera de la app, desde Mercado Pago. Al cancelar una reserva pagada, el admin devuelve el dinero allá.
 - **Credenciales:** las de la cuenta de Mercado Pago del Chimi, solo en variables de entorno del servidor.
@@ -138,5 +141,5 @@ Devoluciones desde la app, cuentas de usuario, lista de espera, avisos automáti
 
 - [ ] Texto de la política de cancelación que se muestra al reservar.
 - [ ] Cuenta de Mercado Pago del Chimi con una aplicación de Checkout Pro y sus credenciales (de prueba y de producción).
-- [ ] Medios de pago: ¿se aceptan pagos en efectivo (Rapipago, Pago Fácil)? Tardan días en acreditarse y el lugar se puede llenar mientras tanto. Propuesta: no, solo medios que se acreditan en el momento.
-- [ ] Vencimiento del link de pago. Propuesta: 30 minutos; si vence, la persona genera otro desde su reserva (se revisa de nuevo que haya lugar).
+- [x] Medios de pago: sin efectivo, solo medios que se acreditan en el momento (decidido en la fase 4, sección 6).
+- [x] Vencimiento del link de pago: 30 minutos (decidido en la fase 4, sección 6).
