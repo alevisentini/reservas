@@ -1,10 +1,10 @@
 # CHIMITUR: Especificación del MVP
 
-App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas por Santa Fe y alrededores, y la gente reserve su lugar pagando por transferencia.
+App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas por Santa Fe y alrededores, y la gente reserve su lugar pagando con Mercado Pago.
 
 ## 1. Usuarios
 
-- **Visitante / cliente:** ve las salidas, reserva, sube comprobante. No necesita cuenta.
+- **Visitante / cliente:** ve las salidas, reserva y paga con Mercado Pago. No necesita cuenta.
 - **Administrador:** solo el Chimi. Un único usuario con login.
 
 ## 2. Conceptos
@@ -14,7 +14,7 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
   - Eventos de única vez: una propuesta con una sola salida.
   - Eventos recurrentes: una propuesta con varias salidas. El admin puede **duplicar una salida a otra fecha** o generar varias de una vez (ej. "todos los sábados del mes").
 - **Tarifa:** cada salida tiene una o más tarifas (ej. Adulto $7.000, Menor $4.500, Con degustación $9.000). Se pagan por participante.
-  - **Salidas gratuitas:** una salida puede tener tarifa $0. No hay pago ni comprobante, pero la reserva queda pendiente y el admin igual aprueba cada inscripción (aplica la misma regla de cupo).
+  - **Salidas gratuitas:** una salida puede tener tarifa $0. No hay pago, pero la reserva queda pendiente y el admin igual aprueba cada inscripción (aplica la misma regla de cupo).
 - **Reserva:** un pedido de lugares de una persona de contacto para una salida.
 - **Participante:** cada persona que asiste, dentro de una reserva.
 
@@ -24,7 +24,7 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
 
 **Salida:** propuesta, fecha y hora, cupo total, estado (borrador, publicada, cerrada, cancelada), tarifas.
 
-**Reserva:** salida, nombre y apellido del contacto, teléfono/WhatsApp, email (opcional), estado, comprobante (archivo), monto total, fecha de creación, notas internas del admin.
+**Reserva:** salida, nombre y apellido del contacto, teléfono/WhatsApp, email (opcional), estado, pagos de Mercado Pago (número de pago, estado, monto), monto total, fecha de creación, notas internas del admin.
 
 **Participante:** reserva, nombre y apellido, DNI, tarifa elegida, fecha de nacimiento o marca "es menor de 18", aclaraciones (restricciones alimentarias, movilidad, etc.).
 
@@ -32,14 +32,14 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
 
 ## 4. Estados de la reserva
 
-1. **Pendiente:** la persona completó el formulario. Todavía no subió comprobante, o lo subió y el admin no lo revisó.
-2. **Confirmada:** el admin verificó la transferencia y aprobó. **Recién acá se ocupan los lugares.**
-3. **Rechazada:** el comprobante no es válido (el admin escribe el motivo).
-4. **Cancelada:** cancelada manualmente por el admin (las devoluciones se gestionan fuera de la app).
+1. **Pendiente:** la persona completó el formulario y todavía no tiene un pago aprobado (no pagó, el pago fue rechazado o está en proceso). Las de total $0 quedan pendientes hasta que el admin las apruebe. Una pendiente con pago aprobado y sin lugar es **"Pagada sin lugar"** (sección 6).
+2. **Confirmada:** Mercado Pago aprobó el pago y había lugar (automático), o el admin la aprobó. **Recién acá se ocupan los lugares.**
+3. **Rechazada:** el admin la rechaza y escribe el motivo.
+4. **Cancelada:** cancelada manualmente por el admin (las devoluciones se gestionan fuera de la app, desde Mercado Pago).
 
 ## 5. Regla de cupo
 
-Según lo definido: **el lugar queda reservado cuando se confirma la transferencia**, no antes. Esto implica:
+Según lo definido: **el lugar queda reservado cuando se confirma el pago**, no antes. Esto implica:
 
 - Las reservas pendientes **no descuentan** cupo.
 - El cupo disponible = cupo total − participantes de reservas **confirmadas**.
@@ -47,10 +47,11 @@ Según lo definido: **el lugar queda reservado cuando se confirma la transferenc
 - Cuando una salida se llena con reservas confirmadas, se muestra "Cupo completo" y se cierra la reserva nueva.
 - Dos aprobaciones simultáneas no pueden superar el cupo (se resuelve en la base de datos, con test).
 
-**Riesgo a conocer:** como el pendiente no retiene lugar, varias personas pueden transferir por el último cupo y alguien quedará pagado sin lugar. Para minimizarlo:
-- Aclarar en el formulario: *"Tu lugar queda confirmado cuando verifiquemos tu transferencia."*
+**Riesgo a conocer:** como el pendiente no retiene lugar, varias personas pueden pagar por el último cupo y alguien quedará pagado sin lugar. Para minimizarlo:
+- Aclarar en el formulario: *"Tu lugar queda confirmado cuando se acredite tu pago."*
 - Mostrar el cupo restante solo en base a confirmadas.
-- Mostrar al admin las reservas pendientes ordenadas por llegada del comprobante.
+- Antes de mandar a la persona a Mercado Pago, revisar que todavía haya lugar.
+- Mostrar al admin primero las reservas pagadas sin lugar, para que decida (devolver el dinero, ofrecer otra fecha o subir el cupo).
 
 ## 5 bis. Pantallas
 
@@ -58,38 +59,47 @@ Según lo definido: **el lugar queda reservado cuando se confirma la transferenc
 1. Home: portada de marca + lista de próximas salidas (tarjetas).
 2. Detalle de la salida: fotos, descripción, punto de encuentro, tarifas, cupo restante, botón "Reservar".
 3. Formulario de reserva: contacto, participantes (uno por tarifa elegida), aclaraciones, aviso de privacidad.
-4. Pago: resumen, monto total, alias y titular, botón para copiar alias, carga del comprobante (imagen o PDF).
-5. Confirmación: "Recibimos tu comprobante, te confirmamos por WhatsApp", más botón que abre WhatsApp con mensaje armado.
+4. Pago: resumen, monto total y botón "Pagar con Mercado Pago" (en la página de la reserva).
+5. Confirmación: la misma página muestra el estado según el pago (confirmada, pago en proceso, rechazado, pagada sin lugar), más botón que abre WhatsApp con mensaje armado.
 
 **Admin (con login)**
 1. Lista de salidas: crear, editar, duplicar, cerrar, cancelar.
 2. Editor de propuesta y salida (con fotos y tarifas).
-3. Bandeja de reservas por revisar: comprobante junto a los datos, botones Aprobar / Rechazar.
+3. Bandeja de reservas: primero las pagadas sin lugar, después las de total $0 por aprobar y las pendientes de pago; datos del pago junto a los de la reserva, botones Aprobar / Rechazar / Cancelar.
 4. Detalle de una salida: lista de participantes confirmados con DNI y aclaraciones, exportable (CSV o impresión) para el día de la salida.
 
-## 6. Comprobante
+## 6. Pago con Mercado Pago
 
-- Para el MVP la verificación es **manual**: el admin ve la imagen y aprueba.
-- Archivos: imagen o PDF, tamaño máximo, almacenados en un bucket **privado**.
-- Mejora futura (no MVP): implementacion del checkout de Mercado Pago.
+Decidido al arrancar la fase 4 (reemplaza la transferencia con comprobante y la verificación manual).
+
+- **Checkout Pro:** desde la página de su reserva, la persona va a Mercado Pago, paga ahí y vuelve. La app nunca ve ni guarda datos de tarjeta.
+- **Monto:** el total que calculó la base al reservar. Mercado Pago recibe la reserva como referencia.
+- **Solo Mercado Pago:** no hay transferencia ni subida de comprobante.
+- **Confirmación automática:** cuando Mercado Pago aprueba el pago, la reserva se confirma sola con el mismo control de cupo atómico que la aprobación del admin (sección 5). Si justo no hay lugar, queda **"Pagada sin lugar"**: pendiente, con el pago aprobado, primera en la bandeja del admin.
+- **Cómo se entera la app:** por el aviso de Mercado Pago (webhook, con la firma verificada) y cuando la persona vuelve a su reserva. En los dos casos el estado y el monto se consultan a Mercado Pago; nunca se confía en lo que llega en el aviso o en la dirección de vuelta. Cada pago se registra una sola vez.
+- **Controles:** el pago tiene que ser de esa reserva, en pesos y por el total. Si no coincide, no confirma y queda para el admin.
+- **Pago rechazado o en proceso:** la reserva sigue pendiente y la persona puede volver a intentar.
+- **Total $0:** no pasa por Mercado Pago; queda pendiente y el admin la aprueba.
+- **Devoluciones:** fuera de la app, desde Mercado Pago. Al cancelar una reserva pagada, el admin devuelve el dinero allá.
+- **Credenciales:** las de la cuenta de Mercado Pago del Chimi, solo en variables de entorno del servidor.
 
 ## 7. Privacidad y datos personales
 
-- DNI, restricciones alimentarias y comprobantes son datos sensibles: solo los ve el admin.
+- DNI, restricciones alimentarias y datos de pago son datos sensibles: solo los ve el admin.
 - Nunca se muestran en páginas públicas ni en listados accesibles sin login.
 - Aviso de privacidad y finalidad en el formulario (Ley 25.326).
 - Definir cuánto tiempo se conservan los datos y cómo se borran.
 
 ## 8. Fuera del MVP
 
-Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáticos por WhatsApp, reportes, multi-administrador.
+Devoluciones desde la app, cuentas de usuario, lista de espera, avisos automáticos por WhatsApp, reportes, multi-administrador.
 
 ## 9. Fases de desarrollo
 
 1. Proyecto base, marca CHIMITUR, base de datos, login del admin.
 2. Admin: propuestas, salidas, tarifas, fotos, duplicar salida.
 3. Público: home, detalle, formulario de reserva con participantes y menores.
-4. Pago: pantalla de alias, subida de comprobante, bandeja del admin, aprobar/rechazar con control de cupo.
+4. Pago: checkout de Mercado Pago con confirmación automática, bandeja del admin, aprobar/rechazar/cancelar con control de cupo.
 5. Lista de asistentes, exportación, botón de WhatsApp, pulido y despliegue.
 
 ## 9 bis. Decisiones tomadas (fase 2)
@@ -101,7 +111,7 @@ Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáti
 - **Cancelada es final:** una salida cancelada no se reactiva. Para reprogramarla, se duplica.
 - **Salidas pasadas:** no se pueden publicar ni reabrir; solo cancelar.
 - **Publicar exige tarifas:** una salida sin tarifas no se puede publicar.
-- **Tarifas mixtas (pago o no):** se decide por el total de la reserva. Total $0: sin pago ni comprobante, queda pendiente y el admin la aprueba (como una salida gratuita). Total mayor a $0: pago por transferencia y comprobante.
+- **Tarifas mixtas (pago o no):** se decide por el total de la reserva. Total $0: sin pago ni comprobante, queda pendiente y el admin la aprueba (como una salida gratuita). Total mayor a $0: pago con Mercado Pago (sección 6; antes era transferencia y comprobante).
 - **Precio $0 en pantalla:** nunca se muestra "$0"; se muestra la leyenda "Gratuita".
 - **Cambiar la fecha con reservas confirmadas:** se permite (por ejemplo, postergar por lluvia). Se avisa al admin que tiene que avisarles, y el cambio queda registrado con quién y cuándo.
 - **Salidas canceladas o pasadas:** no se editan (fecha, cupo ni tarifas). Para reprogramar o repetir, se duplican.
@@ -127,3 +137,6 @@ Pagos online automáticos, cuentas de usuario, lista de espera, avisos automáti
 ## 10. Decisiones pendientes (para el Chimi)
 
 - [ ] Texto de la política de cancelación que se muestra al reservar.
+- [ ] Cuenta de Mercado Pago del Chimi con una aplicación de Checkout Pro y sus credenciales (de prueba y de producción).
+- [ ] Medios de pago: ¿se aceptan pagos en efectivo (Rapipago, Pago Fácil)? Tardan días en acreditarse y el lugar se puede llenar mientras tanto. Propuesta: no, solo medios que se acreditan en el momento.
+- [ ] Vencimiento del link de pago. Propuesta: 30 minutos; si vence, la persona genera otro desde su reserva (se revisa de nuevo que haya lugar).
