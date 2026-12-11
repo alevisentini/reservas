@@ -323,7 +323,7 @@ Es `security definer`: el público no tiene permisos sobre `bookings` ni `partic
 - si alguno es menor el día de la salida, haya DNI de adulto responsable, y que no sea el de un menor de la reserva. Puede ser de otro participante o de un adulto que no viaja.
 
 Además:
-- **Limpieza de textos:** antes de validar, los nombres pasan por `clean_line` (sin caracteres de control y con los espacios colapsados) y las aclaraciones por `clean_text` (saltos de línea normalizados, sin caracteres de control salvo salto de línea y tabulación). Es la misma limpieza que hace la app. Estas dos funciones son de uso interno: nadie las puede llamar desde la API.
+- **Limpieza de textos:** antes de validar, los nombres pasan por `clean_line` (sin caracteres de control y con los espacios colapsados) y las aclaraciones por `clean_text` (saltos de línea normalizados, sin caracteres de control salvo salto de línea y tabulación). Es la misma limpieza que hace la app. Estas dos funciones son de uso interno: nadie las puede llamar desde la API. (Ojo con las funciones nuevas: Supabase da permiso de ejecución a `anon` y `authenticated` por separado, así que hay que revocarlo a cada uno, no solo a `public`.)
 - **Orden:** guarda la posición de cada participante (`position`) en el orden en que llegaron.
 - **Menor** = no cumplió 18 años el día de la salida, con la fecha de Argentina (una salida a las 23:30 del 15/06 es el 16/06 en UTC, pero cuenta el 15/06). Quien nació un 29/02 cumple los 18 el 28/02 si ese año no es bisiesto.
 - **Total:** la suma de los precios de las tarifas en la base. El navegador no manda precios.
@@ -409,3 +409,4 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | `20261210040000_public_bookings.sql` | Interruptor `app_config.bookings_enabled`, `upcoming_outings`, `create_booking` (fase 3). |
 | `20261211000000_booking_summary.sql` | `booking_summary` (fase 3). |
 | `20261211010000_booking_review_fixes.sql` | Revisión de la fase 3: `participants.position`, `clean_line` y `clean_text`, `create_booking` con `p_consent`, limpieza de textos y código de error `CH001`; `booking_summary` en el orden de carga. |
+| `20261211020000_clean_functions_private.sql` | Saca a `anon` y `authenticated` el permiso de ejecutar `clean_line` y `clean_text` (Supabase se lo da a cada rol, no solo a `public`). |

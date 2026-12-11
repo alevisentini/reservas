@@ -347,6 +347,14 @@ describe("create_booking: datos", () => {
     await expectRejected(book(o.id, [adult(o.adult, { full_name: "\u0007\u0008" })]), /Participante 1: escribí nombre/);
   });
 
+  it("las funciones de limpieza no se pueden llamar desde la API", async () => {
+    for (const fn of ["clean_line", "clean_text"]) {
+      const { data, error } = await anon.rpc(fn, { p_value: "hola" });
+      expect(data).toBeNull();
+      expect(error).not.toBeNull();
+    }
+  });
+
   it("guarda el orden en que se cargaron los participantes", async () => {
     const o = await makeOuting();
     const { data } = await book(o.id, [
