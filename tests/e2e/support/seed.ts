@@ -17,6 +17,88 @@ export async function seedProposal(title: string): Promise<string> {
   return data.id as string;
 }
 
+type OutingStatus = "draft" | "published" | "closed" | "cancelled";
+
+/**
+ * Salida con estado a elección (publicada por defecto) y sus tarifas. Devuelve también los ids
+ * de las tarifas, en orden. Se inserta directo: el trigger de publicar solo mira los UPDATE.
+ */
+export async function seedPublicOuting(
+  proposalId: string,
+  opts: {
+    date?: string;
+    startsAt?: string;
+    time?: string;
+    capacity?: number;
+    status?: OutingStatus;
+    fares?: { name: string; price: number }[];
+  } = {},
+): Promise<{ outingId: string; fareIds: string[] }> {
+  const db = service();
+  const startsAt = opts.startsAt ?? `${opts.date ?? futureDate(30)}T${opts.time ?? "21:00"}:00-03:00`;
+  const { data, error } = await db
+    .from("outings")
+    .insert({
+      proposal_id: proposalId,
+      starts_at: startsAt,
+      capacity: opts.capacity ?? 20,
+      status: opts.status ?? "published",
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const fares = (opts.fares ?? [{ name: "Adulto", price: 7000 }]).map((f, position) => ({
+    outing_id: data.id,
+    name: f.name,
+    price: f.price,
+    position,
+  }));
+  const { data: rows, error: faresError } = await db.from("fares").insert(fares).select("id, position");
+  if (faresError) throw faresError;
+  const fareIds = [...(rows ?? [])].sort((a, b) => a.position - b.position).map((r) => r.id as string);
+  return { outingId: data.id as string, fareIds };
+}
+
+let dniSeq = 40_000_000 + Math.floor(Math.random() * 1_000_000);
+
+/** Reserva cargada directo (p. ej. confirmadas, para que la salida quede casi llena). */
+export async function seedBooking(
+  outingId: string,
+  fareId: string,
+  people: number,
+  status: "pending" | "confirmed" = "confirmed",
+): Promise<void> {
+  const db = service();
+  const { data, error } = await db
+    .from("bookings")
+    .insert({
+      outing_id: outingId,
+      contact_name: `${E2E_PREFIX}contacto`,
+      contact_phone: "3425000000",
+      status,
+      total_amount: 0,
+      access_token_hash: "e2e",
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const rows = Array.from({ length: people }, (_, i) => ({
+    booking_id: data.id,
+    full_name: `P${i}`,
+    dni: String(dniSeq++),
+    fare_id: fareId,
+    birth_date: "1990-01-01",
+  }));
+  const { error: pError } = await db.from("participants").insert(rows);
+  if (pError) throw pError;
+}
+
+/** Abre o cierra las reservas del público (app_config.bookings_enabled) en la base local. */
+export async function setBookingsEnabled(value: boolean): Promise<void> {
+  const { error } = await service().from("app_config").update({ bookings_enabled: value }).eq("id", 1);
+  if (error) throw error;
+}
+
 export async function seedOuting(
   proposalId: string,
   opts: { date: string; time?: string; capacity?: number; fares?: { name: string; price: number }[] },
