@@ -83,7 +83,11 @@ beforeAll(async () => {
 
 describe("público (anon)", () => {
   it("ve salidas publicadas pero no borradores", async () => {
-    const { data, error } = await anon.from("outings").select("id");
+    // Filtrado por los ids del test: la API corta en 1000 filas y la base local acumula salidas.
+    const { data, error } = await anon
+      .from("outings")
+      .select("id")
+      .in("id", [seed.publishedOutingId, seed.draftOutingId]);
     expect(error).toBeNull();
     const ids = data!.map((o) => o.id);
     expect(ids).toContain(seed.publishedOutingId);
@@ -91,7 +95,10 @@ describe("público (anon)", () => {
   });
 
   it("no ve propuestas sin salidas publicadas", async () => {
-    const { data } = await anon.from("proposals").select("id");
+    const { data } = await anon
+      .from("proposals")
+      .select("id")
+      .in("id", [seed.proposalId, seed.draftProposalId]);
     const ids = data!.map((p) => p.id);
     expect(ids).toContain(seed.proposalId);
     expect(ids).not.toContain(seed.draftProposalId);
@@ -137,7 +144,7 @@ describe("público (anon)", () => {
 
 describe("cupo disponible", () => {
   it("descuenta solo participantes de reservas confirmadas", async () => {
-    const { data, error } = await anon.rpc("outing_availability");
+    const { data, error } = await anon.rpc("outing_availability").eq("outing_id", seed.publishedOutingId);
     expect(error).toBeNull();
     const row = data!.find((r: { outing_id: string }) => r.outing_id === seed.publishedOutingId);
     // cupo 10, 3 confirmados, 4 pendientes (no descuentan)
@@ -147,7 +154,7 @@ describe("cupo disponible", () => {
   });
 
   it("no informa salidas en borrador", async () => {
-    const { data } = await anon.rpc("outing_availability");
+    const { data } = await anon.rpc("outing_availability").eq("outing_id", seed.draftOutingId);
     const ids = data!.map((r: { outing_id: string }) => r.outing_id);
     expect(ids).not.toContain(seed.draftOutingId);
   });
