@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { bookingPath } from "@/lib/booking-cookie";
 import { HydrationMark } from "@/components/HydrationMark";
 import { SiteHeader } from "@/components/SiteHeader";
-import { bookingStatusView, type StatusTone } from "@/lib/booking-summary";
+import { bookingStatusView, payBlockMessage, type StatusTone } from "@/lib/booking-summary";
+import { PayButton } from "./PayButton";
 import { formatOutingDate, formatPrice } from "@/lib/format";
 import { loadBookingSummary } from "./summary-data";
 
@@ -70,7 +71,8 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
 
   const s = result.summary;
   const view = bookingStatusView(s);
-  const isNew = s.status === "pending" && !s.receiptUploaded;
+  const isNew = s.status === "pending" && !s.payment;
+  const blockMessage = payBlockMessage(s.payBlock);
   const people = s.participants.length;
 
   return (
@@ -96,6 +98,12 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
           </p>
         ) : null}
       </div>
+
+      {s.payBlock === null ? (
+        <PayButton bookingId={s.bookingId} total={formatPrice(s.totalAmount)} />
+      ) : blockMessage && s.status === "pending" ? (
+        <p className="rounded-xl bg-[#E2EEFA] px-4 py-3 text-[15px] text-azul">{blockMessage}</p>
+      ) : null}
 
       {s.outing.cancelled && s.status !== "cancelled" ? (
         <p className="rounded-xl bg-[#FBE0DC] px-4 py-3 text-[15px] text-rojo-osc">Esta salida se canceló.</p>
@@ -138,12 +146,6 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
           </span>
         </div>
       </section>
-
-      {isNew && s.totalAmount > 0 ? (
-        <p className="rounded-xl bg-[#E2EEFA] px-4 py-3 text-[15px] text-azul">
-          Muy pronto vas a poder ver los datos para transferir y subir el comprobante desde esta página.
-        </p>
-      ) : null}
 
       <p className="text-[15px] text-gris">
         Guardá esta página en favoritos: la podés volver a abrir desde este mismo navegador para ver cómo

@@ -363,7 +363,7 @@ describe("confirmados por salida", () => {
     const { data: id } = await save(admin, { capacity: 10, fares: [{ name: "Adulto", price: 7000 }] });
     const [fare] = await faresOf(id);
     await confirmBooking(id, fare.id, 2);
-    const { data, error } = await admin.rpc("outing_confirmed_counts");
+    const { data, error } = await admin.rpc("outing_confirmed_counts").eq("outing_id", id);
     expect(error).toBeNull();
     expect(data.find((r: { outing_id: string }) => r.outing_id === id)).toEqual({
       outing_id: id,

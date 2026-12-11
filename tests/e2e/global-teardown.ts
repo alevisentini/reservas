@@ -22,6 +22,8 @@ export default async function globalTeardown() {
       const { data: bookings } = await db.from("bookings").select("id").in("outing_id", outingIds);
       const bookingIds = (bookings ?? []).map((b) => b.id as string);
       if (bookingIds.length) {
+        // Los pagos impiden borrar la reserva (clave foránea restrict): primero ellos.
+        await db.from("payments").delete().in("booking_id", bookingIds);
         await db.from("bookings").delete().in("id", bookingIds);
         await db.from("booking_audit").delete().in("booking_id", bookingIds);
       }

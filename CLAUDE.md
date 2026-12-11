@@ -22,6 +22,7 @@ Proyecto en `C:\laragon\www\reservas` (disco local; no trabajar en la unidad de 
 - Tests: `npm test` (los de base corren solo contra Supabase local)
 - Smoke tests e2e (Playwright): `npm run test:e2e`. Solo contra Supabase local (se frenan si `.env.local` apunta a otra base); levantan `npm run dev` si no está corriendo. Un smoke test por flujo principal de `docs/flujos.md` (`tests/e2e/admin/a1-…spec.ts`); al sumar un flujo, sumar su test.
 - Lint y tipos: `npm run lint` y `npm run typecheck`
+- Clave de pagos (`PAYMENT_SYNC_KEY`): `npm run payments:key` (la crea o usa la de `.env.local` y carga su hash en la base local). Mercado Pago: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `SITE_URL` (ver `.env.example`).
 
 Next.js 16: el middleware se llama **proxy** (`src/proxy.ts`). Ante dudas de API, leer `node_modules/next/dist/docs/` (ver `AGENTS.md`).
 
@@ -31,7 +32,7 @@ Next.js 16: el middleware se llama **proxy** (`src/proxy.ts`). Ante dudas de API
 - Antes de un cambio grande, explicar el plan en pocas líneas y esperar confirmación.
 - Commits chicos y descriptivos en git.
 - Migraciones de base de datos versionadas en el repo. No cambiar la base a mano.
-- El esquema está documentado en `docs/base-de-datos.md`: al agregar una migración, actualizarlo en el mismo commit.
+- El esquema está documentado en `docs/base-de-datos.md`: al agregar una migración, actualizarlo en el mismo commit. Si cambian tablas o relaciones, actualizar también `docs/diagramas/base-de-datos.mmd` y correr `npm run docs:diagrams` (GitHub no dibuja bien los bloques Mermaid: los documentos muestran el `.svg`).
 - Sin dependencias nuevas sin justificarlas.
 
 ## Reglas críticas (con tests obligatorios)
@@ -43,12 +44,13 @@ Next.js 16: el middleware se llama **proxy** (`src/proxy.ts`). Ante dudas de API
 
 ## Seguridad y privacidad
 
-- DNI, aclaraciones (salud/alimentación), teléfonos y comprobantes: **solo accesibles por el admin**. Row Level Security activado en todas las tablas.
+- DNI, aclaraciones (salud/alimentación), teléfonos y datos de pago: **solo accesibles por el admin**. Row Level Security activado en todas las tablas.
 - Bucket de comprobantes **privado**; acceso con URLs firmadas de vida corta.
 - Nunca exponer datos de participantes en páginas, APIs ni logs públicos.
 - Secretos solo en variables de entorno. Nunca en el repo.
 - Validar todo input en el servidor (tipos, largos, formato de DNI, tamaño y tipo de archivo del comprobante).
-- No guardar ni procesar datos de tarjetas. El pago es por transferencia y la verificación es manual.
+- No guardar ni procesar datos de tarjetas. El pago es con Checkout Pro de Mercado Pago (ver `ESPECIFICACION.md` sección 6): la persona paga en Mercado Pago, no en la app.
+- Mercado Pago: Access Token y secreto del webhook solo en variables de entorno del servidor. Verificar la firma del webhook. El estado y el monto de un pago se consultan siempre a la API de Mercado Pago; nunca se confía en el cuerpo del aviso ni en los parámetros de la URL de vuelta. Registrar cada pago una sola vez (idempotente).
 
 ## Marca y diseño
 
@@ -97,7 +99,7 @@ El modelo de datos de la maqueta no alcanza. En estos puntos se sigue `ESPECIFIC
 1. **Propuesta vs. salida:** entidades separadas. Una propuesta tiene una o más salidas (fecha, hora, cupo, estado). El admin puede duplicar una salida o generar varias de una vez.
 2. **Tarifas:** libres, por salida (no las columnas fijas `precio_*` de la maqueta).
 3. **Cupo:** solo descuentan las reservas confirmadas. Las pendientes no retienen lugar; `minutos_pago` de la maqueta no se usa.
-4. **Comprobante:** la revisión es manual. Rechazar comprobantes con número de operación ya usado.
+4. **Pago:** con Checkout Pro de Mercado Pago y confirmación automática (decisión de la fase 4). No hay comprobante ni `validar-comprobante`; las pantallas de alias y comprobante de la maqueta no se usan.
 5. **Menores:** fecha de nacimiento por participante; si hay un menor, la reserva exige el DNI de un adulto responsable. Validar también en servidor.
 
 ### Seguridad: puntos a corregir

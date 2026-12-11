@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import {
   acceptPrivacy,
@@ -40,6 +41,16 @@ async function outing(opts: { status?: "published" | "cancelled"; fares?: { name
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const participants = (page: Page) => page.getByRole("list", { name: "Participantes" }).getByRole("listitem");
 const notFound = (page: Page) => expect(heading(page)).toHaveText("No encontramos esta reserva");
+const payButton = (page: Page) => page.getByRole("button", { name: /con Mercado Pago/ }).filter({ visible: true });
+
+/** ¿El servidor local tiene credenciales de Mercado Pago? (.env.local) */
+function mercadoPagoConfigured(): boolean {
+  try {
+    return /^MP_ACCESS_TOKEN=\S+/m.test(readFileSync(".env.local", "utf8"));
+  } catch {
+    return false;
+  }
+}
 
 /** Reserva cargada en la base, con la cookie puesta en este navegador. Abre su página. */
 async function openSeeded(page: Page, ...args: Parameters<typeof seedBooking>) {
@@ -74,14 +85,14 @@ test.describe("P3 · reserva recibida", () => {
     await expect(shown("Pendiente de pago")).toBeVisible();
     // (Filtrado por texto: en desarrollo Next suma su propio role="status".)
     await expect(
-      page.getByRole("status").filter({ hasText: "Tu lugar queda confirmado cuando verifiquemos tu transferencia." }),
+      page.getByRole("status").filter({ hasText: "Pagá con Mercado Pago para confirmar tu lugar." }),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: o.title })).toHaveAttribute("href", `/propuestas/${o.proposalId}`);
     await expect(page.getByRole("heading", { name: "Quiénes van (2)" })).toBeVisible();
     await expect(participants(page)).toHaveText([`${ana.name}Adulto`, `${beto.name}Adulto`]);
     await expect(shown(`A nombre de ${contact}`)).toBeVisible();
     await expect(shown("Total $14.000")).toBeVisible();
-    await expect(shown(/datos para transferir y subir el comprobante/)).toBeVisible();
+    await expect(payButton(page)).toHaveText("Pagar $14.000 con Mercado Pago");
 
     // Nada de DNI, aclaraciones, teléfono ni email.
     const text = await page.locator("main").filter({ visible: true }).innerText();
@@ -168,18 +179,62 @@ test.describe("P3 · estados de la reserva", () => {
     await expect(heading(page)).toHaveText("Recibimos tu reserva");
     await expect(page.getByText("Sin cargo")).toBeVisible();
     await expect(page.getByText(/Esta reserva no se paga/)).toBeVisible();
-    await expect(page.getByText(/datos para transferir/)).toHaveCount(0);
+    await expect(payButton(page)).toHaveCount(0);
   });
 
-  test("con el comprobante subido: en revisión", async ({ page }) => {
+  test("pago en revisión: no se puede pagar de nuevo", async ({ page }) => {
     const o = await outing();
-    await openSeeded(page, o.outingId, o.fareIds[0], 1, "pending", {
-      totalAmount: 7000,
-      receiptPath: "e2e/comprobante.jpg",
-    });
+    await openSeeded(page, o.outingId, o.fareIds[0], 1, "pending", { totalAmount: 7000, payment: "in_process" });
     await expect(heading(page)).toHaveText("Tu reserva");
-    await expect(page.getByText("Comprobante en revisión")).toBeVisible();
-    await expect(page.getByText("Recibimos tu comprobante. Te confirmamos por WhatsApp.")).toBeVisible();
+    await expect(page.getByText("Pago en revisión")).toBeVisible();
+    await expect(page.getByText(/Mercado Pago está revisando tu pago/)).toBeVisible();
+    await expect(payButton(page)).toHaveCount(0);
+  });
+
+  test("pago rechazado: se puede intentar de nuevo", async ({ page }) => {
+    const o = await outing();
+    await openSeeded(page, o.outingId, o.fareIds[0], 1, "pending", { totalAmount: 7000, payment: "rejected" });
+    await expect(page.getByText("Pago rechazado")).toBeVisible();
+    await expect(page.getByText(/Podés intentar de nuevo/)).toBeVisible();
+    await expect(payButton(page)).toHaveText("Pagar $7.000 con Mercado Pago");
+  });
+
+  test("pagada sin confirmar: la revisa el Chimi", async ({ page }) => {
+    const o = await outing();
+    await openSeeded(page, o.outingId, o.fareIds[0], 1, "pending", { totalAmount: 7000, payment: "approved" });
+    await expect(page.getByText("Pago recibido")).toBeVisible();
+    await expect(page.getByText(/el Chimi tiene que revisar tu reserva/)).toBeVisible();
+    await expect(payButton(page)).toHaveCount(0);
+  });
+
+  test("sin lugar para todos: no deja pagar y lo explica", async ({ page }) => {
+    const title = uniqueTitle("Recibida");
+    const seeded = await seedPublicOuting(await seedProposal(title), { date: futureDate(20), capacity: 2, fares: FARES });
+    await seedBooking(seeded.outingId, seeded.fareIds[0], 1, "confirmed", { totalAmount: 7000 });
+    await openSeeded(page, seeded.outingId, seeded.fareIds[0], 2, "pending", { totalAmount: 14000 });
+    await expect(page.getByText(/Ya no quedan lugares para todos los de esta reserva/)).toBeVisible();
+    await expect(payButton(page)).toHaveCount(0);
+  });
+
+  test("con las reservas cerradas no deja pagar", async ({ page }) => {
+    const o = await outing();
+    await setBookingsEnabled(false);
+    try {
+      await openSeeded(page, o.outingId, o.fareIds[0], 1, "pending", { totalAmount: 7000 });
+      await expect(page.getByText("Por ahora no se pueden hacer pagos. Probá de nuevo más tarde.")).toBeVisible();
+      await expect(payButton(page)).toHaveCount(0);
+    } finally {
+      await setBookingsEnabled(true);
+    }
+  });
+
+  test("sin credenciales de Mercado Pago: el botón avisa y no se va de la página", async ({ page }) => {
+    test.skip(mercadoPagoConfigured(), "El servidor local tiene MP_ACCESS_TOKEN: pagar abriría Mercado Pago.");
+    const o = await outing();
+    const b = await openSeeded(page, o.outingId, o.fareIds[0], 1, "pending", { totalAmount: 7000 });
+    await payButton(page).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Todavía no se puede pagar online. Escribile al Chimi." })).toBeVisible();
+    await expect(page).toHaveURL(`/reserva/${b.id}`);
   });
 
   test("confirmada", async ({ page }) => {
@@ -194,17 +249,19 @@ test.describe("P3 · estados de la reserva", () => {
     const o = await outing();
     await openSeeded(page, o.outingId, o.fareIds[0], 1, "rejected", {
       totalAmount: 7000,
-      rejectionReason: "El comprobante no corresponde a esta reserva.",
+      rejectionReason: "Los datos no corresponden a esta salida.",
     });
     await expect(page.getByText("Rechazada", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("status").filter({ hasText: "No pudimos confirmar esta reserva." }),
-    ).toContainText("Motivo: El comprobante no corresponde a esta reserva.");
+    ).toContainText("Motivo: Los datos no corresponden a esta salida.");
   });
 
   test("salida cancelada: lo avisa", async ({ page }) => {
     const o = await outing({ status: "cancelled" });
     await openSeeded(page, o.outingId, o.fareIds[0], 1, "pending", { totalAmount: 7000 });
     await expect(page.getByText("Esta salida se canceló.")).toBeVisible();
+    await expect(page.getByText("Esta salida ya no está disponible, así que no se puede pagar.")).toBeVisible();
+    await expect(payButton(page)).toHaveCount(0);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bookingStatusView, parseBookingSummary } from "../../src/lib/booking-summary";
+import { bookingStatusView, parseBookingSummary, payBlockMessage } from "../../src/lib/booking-summary";
 
 const raw = {
   booking_id: "b1",
@@ -7,7 +7,8 @@ const raw = {
   total_amount: 7000,
   created_at: "2026-12-11T10:00:00+00:00",
   contact_name: "Ana Pérez",
-  receipt_uploaded: false,
+  payment: null,
+  pay_block: null,
   rejection_reason: null,
   outing: {
     id: "o1",
@@ -27,7 +28,8 @@ describe("parseBookingSummary", () => {
       status: "pending",
       totalAmount: 7000,
       contactName: "Ana Pérez",
-      receiptUploaded: false,
+      payment: null,
+      payBlock: null,
       rejectionReason: null,
       outing: {
         id: "o1",
@@ -39,6 +41,21 @@ describe("parseBookingSummary", () => {
       },
       participants: [{ fullName: "Ana Pérez", fareName: "Adulto" }],
     });
+  });
+
+  it("convierte el pago y el bloqueo", () => {
+    const s = parseBookingSummary({
+      ...raw,
+      payment: { status: "rejected", status_detail: "cc_rejected_other_reason" },
+      pay_block: "no_place",
+    });
+    expect(s?.payment).toEqual({ status: "rejected", statusDetail: "cc_rejected_other_reason" });
+    expect(s?.payBlock).toBe("no_place");
+  });
+
+  it("un bloqueo desconocido no habilita el pago", () => {
+    expect(parseBookingSummary({ ...raw, pay_block: "otro" })?.payBlock).toBe("not_pending");
+    expect(parseBookingSummary({ ...raw, pay_block: 3 })?.payBlock).toBe("not_pending");
   });
 
   it("marca la salida cancelada", () => {
@@ -57,16 +74,35 @@ describe("parseBookingSummary", () => {
 });
 
 describe("bookingStatusView", () => {
-  const view = (status: string, totalAmount = 7000, receiptUploaded = false) =>
-    bookingStatusView({ status: status as never, totalAmount, receiptUploaded });
+  const view = (status: string, totalAmount = 7000, payment: string | null = null) =>
+    bookingStatusView({
+      status: status as never,
+      totalAmount,
+      payment: payment ? { status: payment, statusDetail: "" } : null,
+    });
 
-  it("pendiente con pago: espera la transferencia", () => {
+  it("pendiente sin pago: invita a pagar con Mercado Pago", () => {
     expect(view("pending")).toMatchObject({ label: "Pendiente de pago", tone: "wait" });
-    expect(view("pending").next).toMatch(/cuando verifiquemos tu transferencia/);
+    expect(view("pending").next).toMatch(/Pagá con Mercado Pago/);
   });
 
-  it("pendiente con comprobante: en revisión", () => {
-    expect(view("pending", 7000, true)).toMatchObject({ label: "Comprobante en revisión", tone: "wait" });
+  it("pago iniciado y no terminado: sigue pendiente de pago", () => {
+    expect(view("pending", 7000, "pending").label).toBe("Pendiente de pago");
+  });
+
+  it("pago en revisión", () => {
+    for (const p of ["in_process", "authorized", "in_mediation"]) {
+      expect(view("pending", 7000, p)).toMatchObject({ label: "Pago en revisión", tone: "wait" });
+    }
+  });
+
+  it("pago rechazado: se puede intentar de nuevo", () => {
+    expect(view("pending", 7000, "rejected")).toMatchObject({ label: "Pago rechazado", tone: "bad" });
+    expect(view("pending", 7000, "rejected").next).toMatch(/intentar de nuevo/);
+  });
+
+  it("pagada sin confirmar: la revisa el Chimi", () => {
+    expect(view("pending", 7000, "approved")).toMatchObject({ label: "Pago recibido", tone: "wait" });
   });
 
   it("pendiente sin cargo: espera la aprobación", () => {
@@ -74,8 +110,23 @@ describe("bookingStatusView", () => {
   });
 
   it("confirmada, rechazada y cancelada", () => {
-    expect(view("confirmed")).toMatchObject({ label: "Confirmada", tone: "ok" });
+    expect(view("confirmed", 7000, "approved")).toMatchObject({ label: "Confirmada", tone: "ok" });
     expect(view("rejected")).toMatchObject({ label: "Rechazada", tone: "bad" });
     expect(view("cancelled")).toMatchObject({ label: "Cancelada", tone: "bad" });
+  });
+});
+
+describe("payBlockMessage", () => {
+  it("explica los bloqueos que la persona no ve en el estado", () => {
+    expect(payBlockMessage("no_place")).toMatch(/no quedan lugares/);
+    expect(payBlockMessage("started")).toMatch(/ya empezó/);
+    expect(payBlockMessage("outing_unavailable")).toMatch(/no está disponible/);
+    expect(payBlockMessage("closed")).toMatch(/no se pueden hacer pagos/);
+  });
+
+  it("no repite lo que ya dice el estado", () => {
+    for (const b of [null, "not_pending", "free", "paid", "in_review"] as const) {
+      expect(payBlockMessage(b)).toBeNull();
+    }
   });
 });

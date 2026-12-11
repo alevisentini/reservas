@@ -70,7 +70,7 @@ test.describe("P3 · reserva completa", () => {
     await fillPerson(page, 0, ana);
     await fillContact(page, { name: contact, phone: "+54 9 (342) 512-3456", email: "  Ana@Example.COM " });
     await expect(page.getByText("Total $7.000")).toBeVisible();
-    await expect(page.getByText("Tu lugar queda confirmado cuando verifiquemos tu transferencia.")).toBeVisible();
+    await expect(page.getByText("Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago.")).toBeVisible();
     await acceptPrivacy(page);
     await submit(page);
 

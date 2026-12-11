@@ -103,7 +103,15 @@ export async function seedBooking(
   fareId: string,
   people: number,
   status: "pending" | "confirmed" | "rejected" | "cancelled" = "confirmed",
-  extra: { totalAmount?: number; rejectionReason?: string; receiptPath?: string; names?: string[] } = {},
+  extra: {
+    totalAmount?: number;
+    rejectionReason?: string;
+    names?: string[];
+    payment?: string;
+    contactName?: string;
+    birthDates?: string[];
+    guardianDni?: string;
+  } = {},
 ): Promise<{ id: string; token: string }> {
   const db = service();
   const token = randomBytes(32).toString("hex");
@@ -111,12 +119,12 @@ export async function seedBooking(
     .from("bookings")
     .insert({
       outing_id: outingId,
-      contact_name: `${E2E_PREFIX}contacto`,
+      contact_name: extra.contactName ?? `${E2E_PREFIX}contacto`,
+      guardian_dni: extra.guardianDni ?? null,
       contact_phone: "3425000000",
       status,
       total_amount: extra.totalAmount ?? 0,
       rejection_reason: extra.rejectionReason ?? null,
-      receipt_path: extra.receiptPath ?? null,
       access_token_hash: createHash("sha256").update(token).digest("hex"),
     })
     .select("id")
@@ -127,10 +135,21 @@ export async function seedBooking(
     full_name: extra.names?.[i] ?? `P${i}`,
     dni: String(dniSeq++),
     fare_id: fareId,
-    birth_date: "1990-01-01",
+    birth_date: extra.birthDates?.[i] ?? "1990-01-01",
   }));
   const { error: pError } = await db.from("participants").insert(rows);
   if (pError) throw pError;
+  if (extra.payment) {
+    // Un pago de Mercado Pago con ese estado, como lo dejaría record_payment.
+    const { error: payError } = await db.from("payments").insert({
+      booking_id: data.id,
+      mp_payment_id: String(Date.now() % 1_000_000_000) + String(dniSeq++), // hasta 17 dígitos
+      status: extra.payment,
+      amount: extra.totalAmount ?? 0,
+      currency: "ARS",
+    });
+    if (payError) throw payError;
+  }
   return { id: data.id, token };
 }
 

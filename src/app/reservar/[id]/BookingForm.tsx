@@ -472,7 +472,7 @@ export function BookingForm({
         <p className="rounded-xl bg-[#E2EEFA] px-4 py-3 text-[15px] text-azul">
           {total === 0
             ? "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."
-            : "Tu lugar queda confirmado cuando verifiquemos tu transferencia."}
+            : "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago."}
         </p>
 
         <PrivacyNotice />
@@ -607,6 +607,11 @@ function PrivacyNotice() {
           Las aclaraciones de salud son datos sensibles: son opcionales y las pedimos solo para
           cuidarte durante la salida. Nada de esto se publica ni se comparte con terceros, y solo lo
           ve el Chimi.
+        </p>
+        <p>
+          El pago lo hacés en Mercado Pago, que trata tus datos de pago según sus propias políticas. A
+          Mercado Pago le pasamos solo el número de reserva, la salida y el total; nosotros nunca vemos
+          ni guardamos datos de tarjetas.
         </p>
         <p>
           Podés pedir ver, corregir o borrar tus datos escribiéndonos por WhatsApp. La Agencia de
