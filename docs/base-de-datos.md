@@ -53,12 +53,12 @@ Configuración general del sitio. **Una sola fila** (`id = 1`, creada por la mig
 | `whatsapp` | text | vacío o 8 a 15 dígitos | Número de WhatsApp del Chimi (para el botón de aviso). |
 | `instagram` | text | ≤ 60 | Usuario de Instagram. |
 | `bio` | text | ≤ 1000 | Texto de presentación. |
-| `bookings_enabled` | boolean | default `false` | **Interruptor de reservas.** Si es `false`, `create_booking` rechaza toda reserva y la app no muestra "Reservar". Cerrado hasta que exista el pago (fase 4). |
+| `bookings_enabled` | boolean | default `false` | **Interruptor de reservas.** Si es `false`, `create_booking` rechaza toda reserva, `payment_block` no deja pagar y la app no muestra "Reservar". Nace cerrado; el admin lo abre en Ajustes. |
 | `updated_at` | timestamptz | automático | Última modificación. |
 
 - **Acceso:** lectura pública (no hay datos de clientes). Solo el admin la modifica; nadie inserta ni borra.
-- **Abrir las reservas** (por ahora sin pantalla): `update public.app_config set bookings_enabled = true where id = 1;`. En local, los tests las abren y las vuelven a cerrar; para probar a mano en `npm run dev`, correr esa línea en la base local.
-- **Pendiente:** todavía no hay pantalla para editarla (ver `flujos.md`, "Pendiente de decisión").
+- **Pantalla:** el admin abre o cierra las reservas y edita `whatsapp` e `instagram` en **Ajustes** (`/admin/ajustes`, flujo A11 de `flujos.md`). La app guarda el WhatsApp solo con números y el Instagram como usuario, sin `@` ni link. `transfer_alias`, `transfer_holder`, `cvu` y `bio` no se usan y no tienen pantalla.
+- En local, los tests abren las reservas y las vuelven a cerrar.
 
 ### `proposals` (propuestas)
 El "formato" de una salida: qué es, dónde se encuentra la gente, qué incluye. Ej.: "Una noche en el cementerio".
@@ -402,7 +402,8 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | Rechazar solo pendientes; cancelar solo pendientes o confirmadas | `reject_booking`, `cancel_booking` (bloquean la reserva) | muestra solo los botones que corresponden |
 | Registro de quién y cuándo | triggers de auditoría | — |
 | Datos de personas solo para el admin | RLS en `bookings`/`participants`, bucket privado | — |
-| Reservas cerradas hasta la fase 4 | `create_booking` y `payment_block` leen `app_config.bookings_enabled` | oculta "Reservar" y el botón de pago |
+| Interruptor de reservas | `create_booking` y `payment_block` leen `app_config.bookings_enabled` | oculta "Reservar" y el botón de pago; se abre o cierra en Ajustes |
+| Formato de WhatsApp | check en `app_config.whatsapp` (vacío o 8 a 15 dígitos) | normaliza y valida en Ajustes |
 | Pagar solo cuando se puede (pendiente, con total, sin pago aprobado ni en revisión, salida sin empezar, con lugar) | `payment_block` | muestra el botón solo si `pay_block` es `null` y lo revisa de nuevo antes de crear el pago |
 | Menor ⇒ adulto responsable | `create_booking` | valida el formulario (fase 3) |
 | Consentimiento del uso de los datos | `create_booking` (`p_consent`) | casilla obligatoria en el formulario |

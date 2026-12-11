@@ -6,6 +6,7 @@ const TABS = [
   { key: "outings", href: "/admin", label: "Salidas" },
   { key: "proposals", href: "/admin/propuestas", label: "Propuestas" },
   { key: "bookings", href: "/admin/reservas", label: "Reservas" },
+  { key: "settings", href: "/admin/ajustes", label: "Ajustes" },
 ] as const;
 
 export type AdminTab = (typeof TABS)[number]["key"];

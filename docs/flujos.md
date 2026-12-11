@@ -23,6 +23,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | A8 | Borrar una salida o una propuesta | Admin | ✅ | No |
 | A9 | Revisar reservas: aprobar, rechazar o cancelar | Admin | ✅ | Sí |
 | A10 | Participantes de una salida y exportación | Admin | ⏳ fase 5 | Sí |
+| A11 | Ajustes: abrir o cerrar las reservas, WhatsApp e Instagram | Admin | ✅ | Sí |
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
@@ -49,6 +50,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/admin/salidas/[id]` | Salida: estado, edición, duplicar y borrar | Admin |
 | `/admin/reservas` | Panel, solapa **Reservas**: bandeja de reservas | Admin |
 | `/admin/reservas/[id]` | Reserva: contacto, participantes con DNI, pagos, aprobar, rechazar, cancelar y notas | Admin |
+| `/admin/ajustes` | Panel, solapa **Ajustes**: abrir o cerrar las reservas, WhatsApp e Instagram | Admin |
 
 Cualquier ruta `/admin/...` sin sesión de admin lleva a `/admin/login`.
 
@@ -262,6 +264,26 @@ Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se li
 
 Según la especificación (pantalla admin 4): lista de participantes confirmados con DNI y aclaraciones, exportable (CSV o impresión) para el día de la salida. Se detalla al implementarlo.
 
+### A11. Ajustes: abrir o cerrar las reservas, WhatsApp e Instagram ✅ · Smoke
+
+Solapa **Ajustes** (`/admin/ajustes`).
+
+**Reservas**
+- Muestra si están **Abiertas** o **Cerradas** (`app_config.bookings_enabled`). Cerradas: nadie puede reservar ni pagar; la cartelera se ve sin el botón "Reservar".
+- **Abrir reservas** / **Cerrar reservas**. Cerrar pide confirmación.
+- Si a Mercado Pago le falta configuración, lo avisa con los nombres de las variables que faltan (`MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `PAYMENT_SYNC_KEY`, `SITE_URL` con https), nunca sus valores. Abrir así pide confirmación: las reservas con costo no se podrían pagar o no se confirmarían solas. Las sin cargo funcionan igual.
+
+**Contacto**
+- **WhatsApp**: con código de país y de área (549 + área + número). Acepta espacios, guiones, paréntesis y `+`; se guarda solo con números. Si no empieza con 54 guarda igual, pero avisa. Lo va a usar el botón de aviso por WhatsApp (P6, fase 5).
+- **Instagram**: el usuario, con o sin `@`, o el link del perfil; se guarda solo el usuario. Aparece en la portada cuando no hay salidas.
+- Los dos pueden quedar vacíos.
+
+**Errores**
+- WhatsApp inválido: "Escribí el número con código de país y de área, solo números (p. ej. 5493425123456)."
+- Instagram inválido: "Escribí el usuario de Instagram (letras, números, punto o guion bajo; hasta 30)."
+
+**Smoke:** abrir y cerrar las reservas (y verlo en la base); guardar WhatsApp e Instagram con errores, después normalizados, y el aviso de un número sin código de país.
+
 ---
 
 ## Público
@@ -340,4 +362,4 @@ En la página de la reserva, un botón que abre WhatsApp con un mensaje armado p
 
 ## Pendiente de decisión
 
-- **Datos de contacto** (WhatsApp, Instagram): la base los tiene en `app_config`, pero la especificación no define en qué pantalla los edita el admin. Plan de la fase 4: una pantalla del admin para eso y para abrir o cerrar las reservas. Alias, titular y CVU ya no se usan (el pago es con Mercado Pago).
+Nada por ahora. Los datos de contacto y el interruptor de reservas se editan en **Ajustes** (A11). Alias, titular, CVU y bio de `app_config` no se usan y no tienen pantalla.
