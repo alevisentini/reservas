@@ -29,9 +29,10 @@ export function toArgentinaIso(date: Date): string {
 
 export function buildPreference(input: PreferenceInput) {
   const { bookingId, siteUrl, now } = input;
-  const back = `${siteUrl}/reserva/${bookingId}`;
+  // /volver registra el pago y lleva a la página de la reserva.
+  const back = `${siteUrl}/reserva/${bookingId}/volver`;
   // Mercado Pago solo vuelve solo y avisa a direcciones públicas (https). En la PC no hay
-  // aviso: la reserva se actualiza cuando la persona vuelve a su página.
+  // aviso: el pago se registra cuando la persona vuelve (con el botón de Mercado Pago).
   const isPublic = siteUrl.startsWith("https://");
   const title = `${input.title} · ${input.dateLabel}`.slice(0, 250);
 

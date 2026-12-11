@@ -22,6 +22,7 @@ Proyecto en `C:\laragon\www\reservas` (disco local; no trabajar en la unidad de 
 - Tests: `npm test` (los de base corren solo contra Supabase local)
 - Smoke tests e2e (Playwright): `npm run test:e2e`. Solo contra Supabase local (se frenan si `.env.local` apunta a otra base); levantan `npm run dev` si no está corriendo. Un smoke test por flujo principal de `docs/flujos.md` (`tests/e2e/admin/a1-…spec.ts`); al sumar un flujo, sumar su test.
 - Lint y tipos: `npm run lint` y `npm run typecheck`
+- Clave de pagos (`PAYMENT_SYNC_KEY`): `npm run payments:key` (la crea o usa la de `.env.local` y carga su hash en la base local). Mercado Pago: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `SITE_URL` (ver `.env.example`).
 
 Next.js 16: el middleware se llama **proxy** (`src/proxy.ts`). Ante dudas de API, leer `node_modules/next/dist/docs/` (ver `AGENTS.md`).
 

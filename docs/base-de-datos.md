@@ -305,7 +305,7 @@ Tests de concurrencia en `tests/db/approve-booking.test.ts` y `tests/db/payments
 
 **Reglas de `record_payment`**
 
-La llama el servidor (rol `anon`, sin sesión) después de consultar el pago a la API de Mercado Pago, desde el aviso (webhook) o cuando la persona vuelve a su reserva. Nunca con datos tomados del aviso o de la URL de vuelta.
+La llama el servidor (rol `anon`, sin sesión; `src/lib/payments-server.ts`) después de consultar el pago a la API de Mercado Pago, desde el aviso (`/api/mercadopago/webhook`, con la firma verificada) o cuando la persona vuelve a su reserva (`/reserva/[id]/volver`, solo pagos de esa reserva). Nunca con datos tomados del aviso o de la URL de vuelta.
 - **Clave:** `p_key` tiene que coincidir con el hash de `private.payment_sync_key`; si no, `42501` y no guarda nada. Sin la clave, la función pública no sirve para inventar pagos.
 - **Idempotente:** guarda o actualiza por `mp_payment_id`. Un pago ya registrado en otra reserva da error.
 - **Confirma solo si** el pago está `approved`, en `ARS`, por exactamente `total_amount`, y la reserva está `pending`.
@@ -336,8 +336,8 @@ No garantiza el lugar (eso lo hace la confirmación): solo evita mandar a pagar 
 
 **Clave de pagos**
 - Es un valor aleatorio de 32 bytes en hexadecimal. Va en la variable de entorno `PAYMENT_SYNC_KEY` del servidor (nunca con prefijo `NEXT_PUBLIC_`). En la base queda solo su hash.
-- **Producción:** se genera en la PC y en el SQL Editor se carga solo el hash: `select public.set_payment_sync_key('<hash sha256 en hexadecimal>');`.
-- **Local:** los tests cargan el hash de `PAYMENT_SYNC_KEY` de `.env.local` (o el de una clave de prueba si no hay).
+- **Local:** `npm run payments:key` genera la clave (o usa la de `.env.local`) y carga su hash en la base local. Los tests cargan el mismo hash (o el de una clave de prueba si no hay).
+- **Producción:** una clave aparte: `npm run payments:key -- --new` muestra una clave nueva y el SQL con su hash. La clave va a la variable `PAYMENT_SYNC_KEY` de Vercel; en el SQL Editor se corre solo `select public.set_payment_sync_key('<hash>');`.
 
 ## Funciones de trigger
 

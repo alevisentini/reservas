@@ -24,6 +24,26 @@ export class MercadoPagoError extends Error {
   }
 }
 
+/**
+ * Consulta un pago a la API de Mercado Pago. Es la única fuente del estado y del monto: nunca se
+ * usa lo que llega en el aviso ni en la URL de vuelta. null si el pago no existe (404).
+ */
+export async function getPayment(
+  paymentId: string,
+  config: MpConfig,
+  fetchImpl: typeof fetch = fetch,
+): Promise<unknown | null> {
+  if (!/^[0-9]{1,20}$/.test(paymentId)) return null;
+  const res = await fetchImpl(`${MP_API}/v1/payments/${paymentId}`, {
+    headers: { Authorization: `Bearer ${config.accessToken}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new MercadoPagoError("Mercado Pago no devolvió el pago", res.status);
+  return res.json();
+}
+
 /** Crea la preferencia de Checkout Pro y devuelve la dirección de pago. */
 export async function createPreference(
   preference: Preference,

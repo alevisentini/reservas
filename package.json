@@ -14,7 +14,8 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "create-admin": "node --env-file=.env.local scripts/create-admin.mjs",
-    "docs:diagrams": "node scripts/render-diagrams.mjs"
+    "docs:diagrams": "node scripts/render-diagrams.mjs",
+    "payments:key": "node --env-file-if-exists=.env.local scripts/payment-key.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

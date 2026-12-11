@@ -26,7 +26,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
-| P4 | Pagar con Mercado Pago | Público | 🚧 fase 4: iniciar el pago ✅ · registrarlo al volver ⏳ | Sí |
+| P4 | Pagar con Mercado Pago | Público | ✅ (falta probarlo con las credenciales de prueba del Chimi) | Sí |
 | P5 | Reserva sin pago (total $0) | Público | ✅ parte pública · aprobación en fase 4 | Sí |
 | P6 | Aviso por WhatsApp | Público | ⏳ fase 5 | No |
 
@@ -38,6 +38,8 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/propuestas/[id]` | Detalle de una propuesta con sus próximas fechas | Público |
 | `/reservar/[id de la salida]` | Formulario de reserva | Público |
 | `/reserva/[id de la reserva]` | Reserva recibida: resumen, estado y botón para pagar con Mercado Pago | Quien reservó (cookie con el código de la reserva) |
+| `/reserva/[id]/volver` | Vuelta desde Mercado Pago: registra el pago y lleva a la reserva (no es una pantalla) | Quien reservó |
+| `/api/mercadopago/webhook` | Aviso de Mercado Pago (no es una pantalla) | Mercado Pago, con firma |
 | `/admin/login` | Ingreso al panel | Público |
 | `/admin` | Panel, solapa **Salidas**: lista de salidas | Admin |
 | `/admin/propuestas` | Panel, solapa **Propuestas**: lista de propuestas | Admin |
@@ -287,16 +289,18 @@ Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscrip
 
 **Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 
-### P4. Pagar con Mercado Pago 🚧 fase 4 · Smoke
+### P4. Pagar con Mercado Pago ✅ · Smoke
 En la página de la reserva (`/reserva/[id]`), debajo del estado: **Pagar $X con Mercado Pago**.
 
 1. El botón aparece solo si la reserva se puede pagar ahora (lo decide la base, `payment_block`): pendiente, con total mayor a $0, sin un pago aprobado ni en revisión, con las reservas abiertas, la salida publicada o cerrada y sin empezar, y con lugar para todos sus participantes. Si no, explica por qué cuando hace falta: "Ya no quedan lugares para todos los de esta reserva…", "La salida ya empezó…", "Esta salida ya no está disponible…", "Por ahora no se pueden hacer pagos…".
 2. Al tocarlo, el servidor vuelve a revisar todo con el código de la cookie, crea el pago en Mercado Pago (Checkout Pro) por el total de la base y manda a la persona a pagar. El link vence a los 30 minutos; no se aceptan pagos en efectivo; el pago queda aprobado o rechazado en el momento.
-3. Al terminar, Mercado Pago vuelve a `/reserva/[id]`. ⏳ Paso 4 de la fase 4: registrar el pago (aviso de Mercado Pago y vuelta de la persona) y confirmar la reserva.
+3. Al terminar (o con "Volver al sitio"), Mercado Pago lleva a `/reserva/[id]/volver?payment_id=…`. Si quien vuelve tiene la cookie de la reserva, el servidor **consulta ese pago a Mercado Pago** y, si es de esta reserva, lo registra; después redirige a `/reserva/[id]` sin parámetros. Nunca usa el estado que viene en la URL.
+4. Además, Mercado Pago avisa a `/api/mercadopago/webhook` (solo en producción: no puede avisar a la PC). Se verifica la firma con la clave secreta del webhook, se consulta el pago y se registra. Sin firma válida: 401. Si falla la consulta o la base: 500, y Mercado Pago reintenta.
+5. Registrar un pago aprobado, en pesos y por el total **confirma la reserva** con el control de cupo atómico. Sin lugar (u otro monto, o salida cancelada) queda "Pago recibido": pagada sin confirmar, para el Chimi. Un pago rechazado deja la reserva pendiente y se puede volver a pagar.
 
 Errores: sin credenciales de Mercado Pago en el servidor, "Todavía no se puede pagar online. Escribile al Chimi."; si Mercado Pago no responde, "No pudimos conectarnos con Mercado Pago. Probá de nuevo en un ratito."
 
-**Tests:** `tests/e2e/publico/p3-reserva-recibida.spec.ts` (el botón en cada estado y el aviso sin credenciales), `tests/unit/payment.test.ts` (el pedido a Mercado Pago, sin red) y, en la base, `tests/db/booking-summary.test.ts` (cuándo se puede pagar), `tests/db/payments.test.ts` y `tests/db/approve-booking.test.ts`.
+**Tests:** `tests/e2e/publico/p3-reserva-recibida.spec.ts` (el botón en cada estado y el aviso sin credenciales), `tests/e2e/publico/p4-pago.spec.ts` (la vuelta no confía en la URL, aviso sin firma), `tests/unit/payment.test.ts` (el pedido a Mercado Pago, sin red), `tests/unit/payment-sync.test.ts` (firma del aviso, lectura del pago), `tests/db/payment-sync-server.test.ts` (el camino completo con Mercado Pago simulado) y, en la base, `tests/db/booking-summary.test.ts` (cuándo se puede pagar), `tests/db/payments.test.ts` y `tests/db/approve-booking.test.ts`.
 
 ### P5. Reserva sin pago (total $0) ✅ parte pública · aprobación en fase 4 · Smoke
 Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin botón de pago. Con una sola persona paga, ya hay que pagar. El admin la aprueba igual (con la misma regla de cupo) en la fase 4.

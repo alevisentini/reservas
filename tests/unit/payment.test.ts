@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BookingSummary } from "../../src/lib/booking-summary";
-import { createPreference, MercadoPagoError } from "../../src/lib/mercadopago";
+import { createPreference, getPayment, MercadoPagoError } from "../../src/lib/mercadopago";
 import {
   buildPreference,
   normalizeSiteUrl,
@@ -38,7 +38,7 @@ describe("buildPreference", () => {
 
   it("vuelve a la página de la reserva y avisa al webhook", () => {
     const p = buildPreference(input);
-    const back = `https://chimitur.vercel.app/reserva/${ID}`;
+    const back = `https://chimitur.vercel.app/reserva/${ID}/volver`;
     expect(p.back_urls).toEqual({ success: back, failure: back, pending: back });
     expect(p).toMatchObject({
       auto_return: "approved",
@@ -48,7 +48,7 @@ describe("buildPreference", () => {
 
   it("en la PC (http) no pide volver solo ni avisar", () => {
     const p = buildPreference({ ...input, siteUrl: "http://localhost:3000" });
-    expect(p.back_urls.success).toBe(`http://localhost:3000/reserva/${ID}`);
+    expect(p.back_urls.success).toBe(`http://localhost:3000/reserva/${ID}/volver`);
     expect(p).not.toHaveProperty("auto_return");
     expect(p).not.toHaveProperty("notification_url");
   });
@@ -88,6 +88,30 @@ describe("normalizeSiteUrl", () => {
     for (const v of [undefined, "", "chimitur.vercel.app", "javascript:alert(1)", "ftp://x.com"]) {
       expect(normalizeSiteUrl(v)).toBeNull();
     }
+  });
+});
+
+describe("getPayment", () => {
+  const respond = (status: number, body: unknown = {}) =>
+    vi.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+  it("consulta el pago con el Access Token", async () => {
+    const fetchImpl = respond(200, { id: 1, status: "approved" });
+    expect(await getPayment("123", { accessToken: "TEST-1" }, fetchImpl)).toEqual({ id: 1, status: "approved" });
+    const [url, init] = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(url).toBe("https://api.mercadopago.com/v1/payments/123");
+    expect(init.headers.Authorization).toBe("Bearer TEST-1");
+  });
+
+  it("número inválido: no consulta", async () => {
+    const fetchImpl = respond(200);
+    expect(await getPayment("../users/me", { accessToken: "x" }, fetchImpl)).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("404: no existe; otro error: falla (para reintentar)", async () => {
+    expect(await getPayment("1", { accessToken: "x" }, respond(404))).toBeNull();
+    await expect(getPayment("1", { accessToken: "x" }, respond(500))).rejects.toThrow(MercadoPagoError);
   });
 });
 
