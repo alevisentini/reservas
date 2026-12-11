@@ -21,13 +21,13 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | A6 | Publicar, cerrar, reabrir y cancelar | Admin | ✅ | Sí |
 | A7 | Duplicar una salida | Admin | ✅ | Sí |
 | A8 | Borrar una salida o una propuesta | Admin | ✅ | No |
-| A9 | Revisar reservas: aprobar o rechazar | Admin | ⏳ fase 4 | Sí |
+| A9 | Revisar reservas: aprobar, rechazar o cancelar | Admin | ✅ | Sí |
 | A10 | Participantes de una salida y exportación | Admin | ⏳ fase 5 | Sí |
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
 | P4 | Pagar con Mercado Pago | Público | ✅ (falta probarlo con las credenciales de prueba del Chimi) | Sí |
-| P5 | Reserva sin pago (total $0) | Público | ✅ parte pública · aprobación en fase 4 | Sí |
+| P5 | Reserva sin pago (total $0) | Público | ✅ (la aprueba el admin en A9) | Sí |
 | P6 | Aviso por WhatsApp | Público | ⏳ fase 5 | No |
 
 ## Pantallas
@@ -47,6 +47,8 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/admin/propuestas/[id]` | Propuesta: salidas, fotos, textos y borrar | Admin |
 | `/admin/salidas/nueva?propuesta=[id]` | Nueva salida de una propuesta | Admin |
 | `/admin/salidas/[id]` | Salida: estado, edición, duplicar y borrar | Admin |
+| `/admin/reservas` | Panel, solapa **Reservas**: bandeja de reservas | Admin |
+| `/admin/reservas/[id]` | Reserva: contacto, participantes con DNI, pagos, aprobar, rechazar, cancelar y notas | Admin |
 
 Cualquier ruta `/admin/...` sin sesión de admin lleva a `/admin/login`.
 
@@ -223,14 +225,38 @@ Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar
 - Salida que cambió de estado mientras tanto: "La salida cambió mientras tanto y no se borró. Recargá la página y revisala."
 - Propuesta con salidas: "Esta propuesta tiene salidas: no se puede borrar. Podés cancelar sus salidas."
 
-### A9. Revisar reservas: aprobar o rechazar ⏳ fase 4 · Smoke
+### A9. Revisar reservas: aprobar, rechazar o cancelar ✅ · Smoke
 
-Según la especificación (sección 5 y pantalla admin 3):
-- Bandeja de reservas: primero las pagadas sin lugar, después las de total $0 por aprobar y las pendientes de pago, con los datos del pago junto a los de la reserva.
-- **Aprobar:** revisa el cupo de forma atómica en la base (`approve_booking`, ya hecho en la base). Si no alcanza, bloquea y avisa "Faltan N lugares…".
-- **Rechazar:** el admin escribe el motivo. **Cancelar:** las devoluciones se hacen desde Mercado Pago.
+**Bandeja** (solapa **Reservas**, `/admin/reservas`). Cada reserva muestra contacto, salida, estado, personas, total y el estado del pago. Grupos, en este orden:
+1. **Para resolver**: hay plata en juego y algo que hacer. Cada una dice qué:
+   - pendiente con pago aprobado ("pagada sin lugar"): aprobarla si se libera un lugar, o cancelarla y devolver el dinero;
+   - pendiente con pago de otro monto o moneda: revisar el pago antes de aprobarla;
+   - pendiente con pago aprobado y la salida cancelada: devolver el dinero;
+   - rechazada o cancelada con pago aprobado: devolver el dinero;
+   - confirmada con más de un pago aprobado: devolver los de más;
+   - reclamo o contracargo de Mercado Pago: revisarlo allá.
+   
+   Aparecen aunque la salida ya haya pasado. Ordenadas por llegada.
+2. **Sin cargo, para aprobar**: pendientes con total $0. Por llegada.
+3. **Esperando el pago**: pendientes con total mayor a $0. Se confirman solas al acreditarse el pago. Por fecha de la salida.
+4. **Confirmadas**: de salidas que no empezaron. Por fecha de la salida.
 
-Se detalla al implementarlo.
+Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se listan (la lista de asistentes por salida es A10, fase 5).
+
+**Ficha de la reserva** (`/admin/reservas/[id]`): estado, total, cuándo y cómo se confirmó (por el pago o por el admin), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle) y notas internas.
+
+**Acciones** (solo las que permite el estado; la base lo vuelve a controlar):
+- **Aprobar** (pendiente): revisa el cupo de forma atómica en la base (`approve_booking`). Si no alcanza, no aprueba y avisa "Faltan N lugares: la salida tiene N libres y la reserva es de N."
+- **Rechazar** (pendiente): pide el motivo, que ve quien reservó en su página (`reject_booking`).
+- **Cancelar reserva** (pendiente o confirmada): pide confirmación y libera los lugares (`cancel_booking`). Si tiene un pago aprobado, recuerda devolver el dinero desde Mercado Pago.
+- **Guardar notas**: notas internas, hasta 2000 caracteres. Solo las ve el admin.
+
+**Errores**
+- "Faltan N lugares…" · "La salida está cancelada: no se puede confirmar la reserva." · "Solo se pueden aprobar reservas pendientes." (si cambió mientras tanto).
+- Rechazo sin motivo: "Escribí el motivo del rechazo: lo ve quien reservó."
+- Reserva inexistente o id inválido: "No encontramos la reserva".
+
+**Smoke:** bandeja con una reserva de cada grupo, aprobar una pagada sin lugar (avisa que faltan lugares), ficha con DNI y menor, aprobar una sin cargo, guardar notas, rechazar con motivo y cancelar una confirmada pagada.
 
 ### A10. Participantes de una salida y exportación ⏳ fase 5 · Smoke
 
@@ -302,8 +328,8 @@ Errores: sin credenciales de Mercado Pago en el servidor, "Todavía no se puede 
 
 **Tests:** `tests/e2e/publico/p3-reserva-recibida.spec.ts` (el botón en cada estado y el aviso sin credenciales), `tests/e2e/publico/p4-pago.spec.ts` (la vuelta no confía en la URL, aviso sin firma), `tests/unit/payment.test.ts` (el pedido a Mercado Pago, sin red), `tests/unit/payment-sync.test.ts` (firma del aviso, lectura del pago), `tests/db/payment-sync-server.test.ts` (el camino completo con Mercado Pago simulado) y, en la base, `tests/db/booking-summary.test.ts` (cuándo se puede pagar), `tests/db/payments.test.ts` y `tests/db/approve-booking.test.ts`.
 
-### P5. Reserva sin pago (total $0) ✅ parte pública · aprobación en fase 4 · Smoke
-Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin botón de pago. Con una sola persona paga, ya hay que pagar. El admin la aprueba igual (con la misma regla de cupo) en la fase 4.
+### P5. Reserva sin pago (total $0) ✅ · Smoke
+Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin botón de pago. Con una sola persona paga, ya hay que pagar. El admin la aprueba desde la bandeja, en el grupo "Sin cargo, para aprobar" (A9), con la misma regla de cupo.
 
 **Tests:** `tests/e2e/publico/p5-sin-pago.spec.ts` (y la salida toda gratuita en P3).
 

@@ -196,6 +196,84 @@ describe("approve_booking", () => {
   });
 });
 
+describe("reject_booking", () => {
+  const reject = (client: SupabaseClient, id: string, reason: string | null) =>
+    client.rpc("reject_booking", { p_booking_id: id, p_reason: reason });
+
+  it("rechaza una pendiente con el motivo limpio y registra quién", async () => {
+    const outing = await makeOuting(5);
+    const id = await makeBooking(outing, 1);
+
+    expect((await reject(admin, id, "  Los datos\u0007 no coinciden.  ")).error).toBeNull();
+    const { data } = await service.from("bookings").select("status, rejection_reason").eq("id", id).single();
+    expect(data).toEqual({ status: "rejected", rejection_reason: "Los datos no coinciden." });
+    const { data: audit } = await service
+      .from("booking_audit")
+      .select("changed_by")
+      .eq("booking_id", id)
+      .eq("table_name", "bookings");
+    expect(audit).toEqual([{ changed_by: adminId }]);
+  });
+
+  it("exige motivo de 1 a 500 caracteres", async () => {
+    const outing = await makeOuting(5);
+    const id = await makeBooking(outing, 1);
+    for (const reason of [null, "", "   ", "\u0007"]) {
+      const { error } = await reject(admin, id, reason);
+      expect(error?.code).toBe("CH001");
+      expect(error?.message).toMatch(/Escribí el motivo/);
+    }
+    expect((await reject(admin, id, "x".repeat(501))).error?.message).toMatch(/hasta 500/);
+    expect((await bookingRow(id)).status).toBe("pending");
+  });
+
+  it("solo pendientes, solo el admin", async () => {
+    const outing = await makeOuting(5);
+    const confirmed = await makeBooking(outing, 1, "confirmed");
+    expect((await reject(admin, confirmed, "Motivo")).error?.message).toBe(
+      "Solo se pueden rechazar reservas pendientes.",
+    );
+    const pending = await makeBooking(outing, 1);
+    expect((await reject(notAdmin, pending, "Motivo")).error?.code).toBe("42501");
+    expect((await reject(anon, pending, "Motivo")).error).not.toBeNull();
+    expect((await bookingRow(pending)).status).toBe("pending");
+  });
+});
+
+describe("cancel_booking", () => {
+  const cancel = (client: SupabaseClient, id: string) => client.rpc("cancel_booking", { p_booking_id: id });
+
+  it("cancela una confirmada y libera sus lugares", async () => {
+    const outing = await makeOuting(2);
+    const confirmed = await makeBooking(outing, 2, "confirmed");
+    const waiting = await makeBooking(outing, 2);
+    expect((await approve(admin, waiting)).error?.code).toBe("CH002");
+
+    expect((await cancel(admin, confirmed)).error).toBeNull();
+    expect((await bookingRow(confirmed)).status).toBe("cancelled");
+    expect((await approve(admin, waiting)).error).toBeNull();
+  });
+
+  it("cancela una pendiente", async () => {
+    const outing = await makeOuting(5);
+    const id = await makeBooking(outing, 1);
+    expect((await cancel(admin, id)).error).toBeNull();
+    expect((await bookingRow(id)).status).toBe("cancelled");
+  });
+
+  it("no cancela rechazadas ni canceladas; solo el admin", async () => {
+    const outing = await makeOuting(5);
+    const cancelled = await makeBooking(outing, 1, "cancelled");
+    expect((await cancel(admin, cancelled)).error?.message).toBe(
+      "Solo se pueden cancelar reservas pendientes o confirmadas.",
+    );
+    const pending = await makeBooking(outing, 1);
+    expect((await cancel(notAdmin, pending)).error?.code).toBe("42501");
+    expect((await cancel(anon, pending)).error).not.toBeNull();
+    expect((await bookingRow(pending)).status).toBe("pending");
+  });
+});
+
 describe("approve_booking en paralelo", () => {
   it("dos aprobaciones simultáneas nunca superan el cupo", async () => {
     for (let round = 0; round < 10; round++) {

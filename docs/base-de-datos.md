@@ -162,7 +162,7 @@ El pedido de lugares de una persona de contacto para una salida.
 - **Triggers:**
   - `bookings_confirm_check`: al pasar a confirmada (o mover una confirmada a otra salida), bloquea la salida y controla el cupo. Ver "Confirmar una reserva" abajo.
   - `bookings_audit` (cambios y bajas a `booking_audit`), `bookings_touch`.
-- **Acceso:** **solo el admin**. El público no tiene ningún permiso sobre la tabla: crea reservas únicamente con la función `create_booking`, y no puede leerlas después. Se confirman con `approve_booking` (admin) o con un pago aprobado (`record_payment`).
+- **Acceso:** **solo el admin**. El público no tiene ningún permiso sobre la tabla: crea reservas únicamente con la función `create_booking`, y no puede leerlas después. Se confirman con `approve_booking` (admin) o con un pago aprobado (`record_payment`); se rechazan con `reject_booking` y se cancelan con `cancel_booking` (admin). El admin edita `admin_notes` directo (queda en `booking_audit`).
 - **"Pagada sin lugar"** no es un estado: es una reserva `pending` con algún pago `approved` en `payments`.
 - **`guardian_dni`** solo se guarda si la reserva tiene algún menor; si no, queda vacío aunque llegue.
 
@@ -252,6 +252,8 @@ Las funciones del admin son `security invoker`: corren con los permisos de quien
 | `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, el pago que define cómo sigue (`payment`: estado y detalle de Mercado Pago; uno aprobado si hay, si no el último), si se puede pagar (`pay_block`, de `payment_block`), el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
 | `record_payment(p_key, p_mp_payment_id, p_booking_id, p_status, p_status_detail, p_amount, p_currency, p_payment_method, p_approved_at)` → jsonb | el servidor (con la clave de pagos) | Registra un pago de Mercado Pago y, si quedó aprobado, intenta confirmar la reserva. Ver "Reglas de `record_payment`" abajo. |
 | `approve_booking(p_booking_id)` | admin | Aprueba una reserva **pendiente**. El cupo lo controla el trigger `bookings_confirm_check`. Errores: `CH001` (no existe o no está pendiente), `CH002` (faltan lugares), `CH003` (salida cancelada o en borrador). |
+| `reject_booking(p_booking_id, p_reason)` | admin | Rechaza una reserva **pendiente** con un motivo, que ve quien reservó (de 1 a 500 caracteres, sin espacios en los extremos ni caracteres de control). Errores `CH001`: sin motivo, motivo largo, no existe o no está pendiente. Si tenía un pago aprobado, el dinero se devuelve desde Mercado Pago. |
+| `cancel_booking(p_booking_id)` | admin | Cancela una reserva **pendiente o confirmada** y libera sus lugares. Error `CH001`: no existe, o ya está rechazada o cancelada. Las devoluciones se hacen desde Mercado Pago. |
 | `payment_block(p_booking_id)` → text | interna (sin permiso desde la API) | Si una reserva se puede pagar ahora: `null`, o el motivo. Ver "Cuándo se puede pagar" abajo. La usa `booking_summary`. |
 | `set_payment_sync_key(p_key_hash)` | solo `service_role` y SQL Editor | Carga o cambia el hash de la clave de pagos. |
 | `outing_confirmed_counts()` → (outing_id, confirmed) | admin | Participantes confirmados por salida, para el panel. |
@@ -396,7 +398,8 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | Cada pago de Mercado Pago una sola vez | `unique` en `payments.mp_payment_id` + `record_payment` | — |
 | Pago confirma solo si es aprobado, en pesos y por el total | `record_payment` | consulta el pago a Mercado Pago (fase 4) |
 | Solo el servidor registra pagos | clave de pagos en `record_payment` | `PAYMENT_SYNC_KEY` solo en el servidor |
-| Rechazo con motivo | check `bookings_rejection_reason_required` | — (fase 4) |
+| Rechazo con motivo | check `bookings_rejection_reason_required` + `reject_booking` | campo obligatorio en la ficha de la reserva |
+| Rechazar solo pendientes; cancelar solo pendientes o confirmadas | `reject_booking`, `cancel_booking` (bloquean la reserva) | muestra solo los botones que corresponden |
 | Registro de quién y cuándo | triggers de auditoría | — |
 | Datos de personas solo para el admin | RLS en `bookings`/`participants`, bucket privado | — |
 | Reservas cerradas hasta la fase 4 | `create_booking` y `payment_block` leen `app_config.bookings_enabled` | oculta "Reservar" y el botón de pago |
@@ -410,7 +413,7 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 - Que una salida cancelada no vuelva a publicada o cerrada lo controla solo la app. Un admin con sesión que llamara a la API directo podría hacerlo, siempre que la salida tenga tarifas y fecha futura. El impacto es bajo, porque solo el admin escribe en `outings`. Si hace falta, se cierra con un trigger de transiciones de estado.
 - El cupo se controla al confirmar. Un admin que llamara a la API directo podría sumar participantes a una reserva ya confirmada, o insertar una reserva que nace confirmada, sin ese control. La app no lo hace, y solo el admin escribe en esas tablas.
 
-**Límite de filas de la API.** La API de Supabase corta cada respuesta en 1000 filas. La cartelera lee todas las salidas próximas, sus propuestas y sus tarifas, así que las pide por páginas de 1000 con un orden estable (`src/lib/fetch-all.ts`), hasta 50 páginas. Antes las pedía de una vez y, con más de 1000 tarifas en salidas próximas, a algunas tarjetas les faltaba el precio (pasó en la base local, llena de salidas de los tests). Cualquier lista nueva que pueda pasar de 1000 filas tiene que usar `fetchAll`.
+**Límite de filas de la API.** La API de Supabase corta cada respuesta en 1000 filas. La cartelera lee todas las salidas próximas, sus propuestas y sus tarifas, así que las pide por páginas de 1000 con un orden estable (`src/lib/fetch-all.ts`), hasta 50 páginas. Antes las pedía de una vez y, con más de 1000 tarifas en salidas próximas, a algunas tarjetas les faltaba el precio (pasó en la base local, llena de salidas de los tests). Cualquier lista nueva que pueda pasar de 1000 filas tiene que usar `fetchAll` (la bandeja de reservas del admin también lo usa).
 
 ## Migraciones
 
@@ -427,3 +430,4 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | `20261211020000_clean_functions_private.sql` | Saca a `anon` y `authenticated` el permiso de ejecutar `clean_line` y `clean_text` (Supabase se lo da a cada rol, no solo a `public`). |
 | `20261211030000_payments_and_approval.sql` | Fase 4: trigger `bookings_confirm_check` (cupo atómico al confirmar), `approve_booking`, tabla `payments`, esquema `private` con la clave de pagos, `set_payment_sync_key` y `record_payment`. |
 | `20261211040000_booking_payment_start.sql` | Fase 4: `payment_block` (cuándo se puede pagar) y `booking_summary` con el último pago y el bloqueo, en lugar del comprobante. |
+| `20261211050000_reject_cancel_booking.sql` | Fase 4: `reject_booking` (con motivo) y `cancel_booking`, para la bandeja de reservas del admin. |
