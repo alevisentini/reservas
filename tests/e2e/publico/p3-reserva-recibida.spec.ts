@@ -71,7 +71,10 @@ test.describe("P3 · reserva recibida", () => {
     const shown = (text: string | RegExp) => page.getByText(text).filter({ visible: true });
     await expect(shown("¡Listo!")).toBeVisible();
     await expect(shown("Pendiente de pago")).toBeVisible();
-    await expect(page.getByRole("status")).toHaveText("Tu lugar queda confirmado cuando verifiquemos tu transferencia.");
+    // (Filtrado por texto: en desarrollo Next suma su propio role="status".)
+    await expect(
+      page.getByRole("status").filter({ hasText: "Tu lugar queda confirmado cuando verifiquemos tu transferencia." }),
+    ).toBeVisible();
     await expect(page.getByRole("link", { name: o.title })).toHaveAttribute("href", `/propuestas/${o.proposalId}`);
     await expect(page.getByRole("heading", { name: "Quiénes van (2)" })).toBeVisible();
     await expect(participants(page)).toHaveText([`${ana.name}Adulto`, `${beto.name}Adulto`]);
@@ -161,7 +164,9 @@ test.describe("P3 · estados de la reserva", () => {
       rejectionReason: "El comprobante no corresponde a esta reserva.",
     });
     await expect(page.getByText("Rechazada", { exact: true })).toBeVisible();
-    await expect(page.getByRole("status")).toContainText("El comprobante no corresponde a esta reserva.");
+    await expect(
+      page.getByRole("status").filter({ hasText: "No pudimos confirmar esta reserva." }),
+    ).toContainText("Motivo: El comprobante no corresponde a esta reserva.");
   });
 
   test("salida cancelada: lo avisa", async ({ page }) => {

@@ -22,18 +22,19 @@ export async function loadListings(): Promise<ListingsResult> {
   if (error) return { ok: false };
   const upcoming = (outings ?? []) as UpcomingOuting[];
 
-  const proposalIds = [...new Set(upcoming.map((o) => o.proposal_id))];
-  const outingIds = upcoming.map((o) => o.outing_id);
-
+  // Propuestas y tarifas de salidas futuras, filtradas por fecha en la base (RLS ya deja solo las
+  // publicadas o cerradas). Sin listas de ids en la URL: con cientos de salidas la URL no entra.
+  // buildListings descarta lo que no esté en `upcoming`.
+  const now = new Date().toISOString();
   const [proposals, fares, config] = await Promise.all([
-    proposalIds.length
+    upcoming.length
       ? supabase
           .from("proposals")
-          .select("id, title, short_description, cover_photo_path")
-          .in("id", proposalIds)
+          .select("id, title, short_description, cover_photo_path, outings!inner()")
+          .gt("outings.starts_at", now)
       : Promise.resolve({ data: [], error: null }),
-    outingIds.length
-      ? supabase.from("fares").select("outing_id, price").in("outing_id", outingIds)
+    upcoming.length
+      ? supabase.from("fares").select("outing_id, price, outings!inner()").gt("outings.starts_at", now)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("app_config").select("instagram").eq("id", 1).maybeSingle(),
   ]);

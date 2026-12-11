@@ -12,10 +12,42 @@ export function futureDate(days: number): string {
   return toArgentinaFields(new Date(Date.now() + days * 86_400_000).toISOString()).date;
 }
 
-export async function seedProposal(title: string): Promise<string> {
-  const { data, error } = await service().from("proposals").insert({ title }).select("id").single();
+export type ProposalTexts = Partial<{
+  short_description: string;
+  long_description: string;
+  meeting_point: string;
+  includes: string;
+  what_to_bring: string;
+  notes: string;
+}>;
+
+export async function seedProposal(title: string, texts: ProposalTexts = {}): Promise<string> {
+  const { data, error } = await service()
+    .from("proposals")
+    .insert({ title, ...texts })
+    .select("id")
+    .single();
   if (error) throw error;
   return data.id as string;
+}
+
+/**
+ * Fotos de la galería (solo las filas: los archivos no existen en el bucket, alcanza para ver
+ * qué URL arma la página). `cover` = índice de la portada. Devuelve las rutas en orden.
+ */
+export async function seedPhotos(proposalId: string, count: number, cover = 0): Promise<string[]> {
+  const db = service();
+  const paths = Array.from({ length: count }, (_, i) => `proposals/${proposalId}/e2e-${i}.webp`);
+  const { error } = await db
+    .from("proposal_photos")
+    .insert(paths.map((path, position) => ({ proposal_id: proposalId, path, position })));
+  if (error) throw error;
+  const { error: coverError } = await db
+    .from("proposals")
+    .update({ cover_photo_path: paths[cover] })
+    .eq("id", proposalId);
+  if (coverError) throw coverError;
+  return paths;
 }
 
 type OutingStatus = "draft" | "published" | "closed" | "cancelled";

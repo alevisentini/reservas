@@ -23,11 +23,11 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | A8 | Borrar una salida o una propuesta | Admin | ✅ | No |
 | A9 | Revisar reservas: aprobar o rechazar | Admin | ⏳ fase 4 | Sí |
 | A10 | Participantes de una salida y exportación | Admin | ⏳ fase 5 | Sí |
-| P1 | Ver la cartelera | Público | ✅ (smoke pendiente) | Sí |
-| P2 | Ver el detalle de una salida | Público | ✅ (smoke pendiente) | Sí |
+| P1 | Ver la cartelera | Público | ✅ | Sí |
+| P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
 | P4 | Pagar y subir el comprobante | Público | ⏳ fase 4 | Sí |
-| P5 | Reserva sin pago (total $0) | Público | ⏳ fases 3–4 | Sí |
+| P5 | Reserva sin pago (total $0) | Público | ✅ parte pública · aprobación en fase 4 | Sí |
 | P6 | Confirmación y aviso por WhatsApp | Público | ⏳ fases 4–5 | No |
 
 ## Pantallas
@@ -241,11 +241,25 @@ Según la especificación (pantalla admin 4): lista de participantes confirmados
 
 Los flujos se detallan al implementar cada fase. La base local arranca con las reservas cerradas (como producción): los tests del público las abren y las vuelven a cerrar.
 
-### P1. Ver la cartelera ⏳ fase 3 · Smoke
-Home con la portada de marca y las próximas salidas en tarjetas (foto de portada, título, fecha, precio). Con cupo completo se muestra "Cupo completo".
+### P1. Ver la cartelera ✅ · Smoke
+Home (`/`) con la portada de marca y "Próximas salidas": **una tarjeta por propuesta** con al menos una salida publicada o cerrada a futuro (borradores, canceladas y pasadas no aparecen).
 
-### P2. Ver el detalle de una salida ⏳ fase 3 · Smoke
-Fotos, descripción, punto de encuentro, tarifas, cupo restante (solo descuentan las confirmadas) y botón **Reservar**.
+Cada tarjeta: foto de portada (sin fotos, la ilustración del puente), óvalo con día y mes, título, fecha y hora, "+N fechas más" si tiene otras, bajada, precio y lugares. La fecha que muestra es la primera que acepta reservas; si ninguna, la próxima.
+- **Precio:** un solo precio → "$7.000"; precios distintos o alguna tarifa gratis → "desde $X" (el menor pago); todas gratis → "Gratuita".
+- **Lugares** (solo descuentan las confirmadas): "Quedan N lugares" (amarilla con 5 o menos), "Queda 1 lugar", "Cupo completo" (todas las fechas llenas) o "Inscripción cerrada".
+- Ordenadas por la fecha que muestran. Toda la tarjeta lleva al detalle.
+- Sin salidas: "Se vienen nuevas salidas", con el Instagram del Chimi si está cargado.
+
+**Tests:** `tests/e2e/publico/p1-cartelera.spec.ts`. La lógica, en `tests/unit/listings.test.ts`.
+
+### P2. Ver el detalle de una salida ✅ · Smoke
+`/propuestas/[id]`: galería (la portada primero, se desliza), título, bajada, "Dónde nos vemos", descripción, "Qué incluye", "Qué llevar" y "Para tener en cuenta" (los vacíos no se muestran).
+
+"Elegí tu fecha" (o "Fecha y tarifas" si hay una sola): cada próxima fecha publicada o cerrada, en orden, con sus tarifas, precios y lugares. **Reservar este día** solo en las fechas que aceptan reservas, y solo si las reservas están abiertas; si no, "Muy pronto vas a poder reservar tu lugar desde acá."
+
+Sin fechas próximas, inexistente o con un id inválido: "Esta salida ya no está disponible".
+
+**Tests:** `tests/e2e/publico/p2-detalle.spec.ts`. La lógica, en `tests/unit/proposal-detail.test.ts`.
 
 ### P3. Reservar con participantes (y menores) ✅ · Smoke
 Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta reservas y las reservas están abiertas en la configuración).
@@ -273,8 +287,10 @@ Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscrip
 ### P4. Pagar y subir el comprobante ⏳ fase 4 · Smoke
 Resumen, monto total, alias y titular con botón para copiar el alias, y carga del comprobante (imagen o PDF).
 
-### P5. Reserva sin pago (total $0) ⏳ fases 3–4 · Smoke
-Si el total de la reserva es $0, no hay pago ni comprobante: la reserva queda pendiente y el admin la aprueba igual (con la misma regla de cupo).
+### P5. Reserva sin pago (total $0) ✅ parte pública · aprobación en fase 4 · Smoke
+Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin datos para transferir. Con una sola persona paga, ya hay que pagar. El admin la aprueba igual (con la misma regla de cupo) en la fase 4.
+
+**Tests:** `tests/e2e/publico/p5-sin-pago.spec.ts` (y la salida toda gratuita en P3).
 
 ### P6. Confirmación y aviso por WhatsApp ⏳ fases 4–5
 "Recibimos tu comprobante, te confirmamos por WhatsApp", con un botón que abre WhatsApp con el mensaje armado.
