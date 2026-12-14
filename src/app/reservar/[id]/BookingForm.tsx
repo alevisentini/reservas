@@ -8,6 +8,7 @@ import {
   NAME_MAX,
   NOTES_MAX,
   bookingTotal,
+  formatBirthDateInput,
   minorIndexes,
   type BookingDraft,
   type BookingFare,
@@ -301,7 +302,7 @@ export function BookingForm({
                         autoComplete="off"
                         maxLength={10}
                         value={row.birthDate}
-                        onChange={(e) => update(i, "birthDate", e.target.value)}
+                        onChange={(e) => update(i, "birthDate", formatBirthDateInput(e.target.value))}
                       />
                     )}
                   </Field>

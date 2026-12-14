@@ -21,7 +21,7 @@ export async function loadBookingSummary(bookingId: string): Promise<SummaryResu
     p_token: token,
   });
   if (error) {
-    console.error("booking_summary falló", error.code);
+    console.error("booking_summary falló", error.code, error.message);
     return { status: "error" };
   }
   const summary = parseBookingSummary(data);

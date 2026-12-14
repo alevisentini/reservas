@@ -237,6 +237,15 @@ test.describe("P3 · menores al día de la salida", () => {
     await person(page, 0).getByLabel("Nacimiento").fill("01/01/1990");
     await expect(guardianSection(page)).toHaveCount(0);
   });
+
+  test("la fecha se escribe solo con números: las barras se ponen solas", async ({ page }) => {
+    const o = await outing();
+    await openForm(page, o.outingId);
+    const birth = person(page, 0).getByLabel("Nacimiento");
+    await birth.pressSequentially("01012015");
+    await expect(birth).toHaveValue("01/01/2015");
+    await expect(guardianSection(page)).toBeVisible();
+  });
 });
 
 test.describe("P3 · validaciones", () => {

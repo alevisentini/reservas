@@ -326,7 +326,7 @@ Sin fechas próximas, inexistente o con un id inválido: "Esta salida ya no est�
 Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta reservas y las reservas están abiertas en la configuración).
 
 1. **¿Cuántos van?** Botones − y + por tarifa. Máximo: 20 personas o los lugares libres (cupo − confirmadas), lo que sea menor. Siempre queda al menos una persona. Los participantes se agrupan en el orden de las tarifas.
-2. **Quiénes van:** por persona, nombre y apellido, DNI (se acepta con puntos), fecha de nacimiento (dd/mm/aaaa) y aclaraciones opcionales. Si alguien es menor **el día de la salida**, aparece la etiqueta "Menor el día de la salida".
+2. **Quiénes van:** por persona, nombre y apellido, DNI (se acepta con puntos), fecha de nacimiento (dd/mm/aaaa; con el teclado numérico del celular, las barras se ponen solas) y aclaraciones opcionales. Si alguien es menor **el día de la salida**, aparece la etiqueta "Menor el día de la salida".
 3. **Adulto responsable** (solo con un menor): uno de los participantes mayores u "Otro adulto que no viaja" con su DNI. Si se saca a la persona elegida, la elección se borra.
 4. **Contacto:** nombre y apellido, WhatsApp (se acepta con `+54`, espacios o guiones; se guardan solo los números) y email opcional.
 5. **Resumen:** total y leyenda: "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). Aviso de privacidad desplegable y casilla de consentimiento obligatoria.
