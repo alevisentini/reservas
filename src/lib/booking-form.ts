@@ -107,6 +107,27 @@ export function parseBirthDate(value: string): string | null {
 }
 
 /**
+ * Arma "dd/mm/aaaa" mientras se escribe: el teclado numérico del celular no tiene barra.
+ * Día y mes pasan solos a la parte siguiente al llegar a 2 números; una barra, punto, guion o
+ * espacio también la cierra ("1/6/2009" queda así). Volver a aplicarla no cambia el resultado,
+ * así que borrar funciona normal.
+ */
+export function formatBirthDateInput(raw: string): string {
+  const parts = [""];
+  for (const ch of raw) {
+    const last = parts.length - 1;
+    if (ch >= "0" && ch <= "9") {
+      const limit = last < 2 ? 2 : 4;
+      if (parts[last].length < limit) parts[last] += ch;
+      else if (last < 2) parts.push(ch);
+    } else if ("/.-, ".includes(ch) && parts[last] !== "" && last < 2) {
+      parts.push("");
+    }
+  }
+  return parts.join("/");
+}
+
+/**
  * ¿Es menor de 18 el día `onDate`? Las dos fechas en AAAA-MM-DD.
  * Quien nació un 29/02 cumple los 18 el 28/02 si ese año no es bisiesto (igual que Postgres y el
  * Código Civil: el plazo vence el último día del mes).

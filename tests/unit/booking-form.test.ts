@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   bookingTotal,
   draftFromUnknown,
+  formatBirthDateInput,
   isMinorOn,
   minorIndexes,
   normalizeDni,
@@ -67,6 +68,36 @@ describe("normalizaciones", () => {
     expect(parseBirthDate("31/02/2009")).toBeNull();
     expect(parseBirthDate("06/15/2009")).toBeNull();
     expect(parseBirthDate("15/6/09")).toBeNull();
+  });
+});
+
+describe("formatBirthDateInput", () => {
+  it("pone las barras solas con el teclado numérico", () => {
+    expect(formatBirthDateInput("1")).toBe("1");
+    expect(formatBirthDateInput("12")).toBe("12");
+    expect(formatBirthDateInput("120")).toBe("12/0");
+    expect(formatBirthDateInput("12032")).toBe("12/03/2");
+    expect(formatBirthDateInput("12032009")).toBe("12/03/2009");
+    expect(formatBirthDateInput("120320091")).toBe("12/03/2009");
+  });
+
+  it("respeta la barra, el punto o el guion que escribe la persona", () => {
+    expect(formatBirthDateInput("1/6/2009")).toBe("1/6/2009");
+    expect(formatBirthDateInput("1.6.2009")).toBe("1/6/2009");
+    expect(formatBirthDateInput("15-06-2009")).toBe("15/06/2009");
+    expect(formatBirthDateInput("12//")).toBe("12/");
+    expect(formatBirthDateInput("/12")).toBe("12");
+  });
+
+  it("aplicarla de nuevo no cambia nada, así que borrar funciona", () => {
+    for (const v of ["12/", "12/0", "1/6/2009", "12/03/2009"]) {
+      expect(formatBirthDateInput(v)).toBe(v);
+    }
+    expect(formatBirthDateInput("12/03/200")).toBe("12/03/200");
+  });
+
+  it("lo que arma lo entiende parseBirthDate", () => {
+    expect(parseBirthDate(formatBirthDateInput("15062009"))).toBe("2009-06-15");
   });
 });
 
