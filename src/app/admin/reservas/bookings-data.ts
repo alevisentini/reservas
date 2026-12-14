@@ -21,23 +21,46 @@ const toPayment = (p: InboxRow["payments"][number]) => ({
   currency: p.currency,
 });
 
+const INBOX_SELECT =
+  "id, status, total_amount, created_at, contact_name, " +
+  "outing:outings(id, starts_at, status, proposal:proposals(title)), " +
+  "participants(count), payments(status, amount, currency, created_at)";
+
 /** Todas las reservas con lo justo para la bandeja (sin DNI, teléfonos ni aclaraciones). Null si falla. */
 export async function loadInboxBookings(supabase: SupabaseClient): Promise<InboxBooking[] | null> {
   const { data, error } = await fetchAll<InboxRow>((from, to) =>
     supabase
       .from("bookings")
-      .select(
-        "id, status, total_amount, created_at, contact_name, " +
-          "outing:outings(id, starts_at, status, proposal:proposals(title)), " +
-          "participants(count), payments(status, amount, currency, created_at)",
-      )
+      .select(INBOX_SELECT)
       .order("created_at")
       .order("id")
       .range(from, to)
       .returns<InboxRow[]>(),
   );
   if (error) return null;
-  return data.map((r) => ({
+  return data.map(toInboxBooking);
+}
+
+/**
+ * Reservas cuyo id empieza con `code` (8 caracteres hexadecimales en minúsculas, ver
+ * parseBookingCode): el rango de ids entre code-0000… y code-ffff…. Null si falla.
+ */
+export async function loadBookingsByCode(supabase: SupabaseClient, code: string): Promise<InboxBooking[] | null> {
+  if (!/^[0-9a-f]{8}$/.test(code)) return [];
+  const { data, error } = await supabase
+    .from("bookings")
+    .select(INBOX_SELECT)
+    .gte("id", `${code}-0000-0000-0000-000000000000`)
+    .lte("id", `${code}-ffff-ffff-ffff-ffffffffffff`)
+    .order("created_at")
+    .limit(50)
+    .returns<InboxRow[]>();
+  if (error) return null;
+  return data.map(toInboxBooking);
+}
+
+function toInboxBooking(r: InboxRow): InboxBooking {
+  return {
     id: r.id,
     status: r.status,
     totalAmount: r.total_amount,
@@ -52,7 +75,7 @@ export async function loadInboxBookings(supabase: SupabaseClient): Promise<Inbox
     },
     // En orden de llegada: la bandeja muestra el último (PostgREST no ordena los embebidos).
     payments: [...r.payments].sort((a, b) => a.created_at.localeCompare(b.created_at)).map(toPayment),
-  }));
+  };
 }
 
 export type BookingDetail = InboxBooking & {

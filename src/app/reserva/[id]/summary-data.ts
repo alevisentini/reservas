@@ -27,3 +27,9 @@ export async function loadBookingSummary(bookingId: string): Promise<SummaryResu
   const summary = parseBookingSummary(data);
   return summary ? { status: "ok", summary } : { status: "missing" };
 }
+
+/** WhatsApp del Chimi (Ajustes), para el botón de aviso. Vacío si no está cargado o si falla. */
+export async function loadContactWhatsapp(): Promise<string> {
+  const { data } = await createPublicClient().from("app_config").select("whatsapp").eq("id", 1).maybeSingle();
+  return typeof data?.whatsapp === "string" ? data.whatsapp : "";
+}

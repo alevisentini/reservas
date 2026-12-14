@@ -124,6 +124,32 @@ test("A9 · rechazar con motivo y cancelar una confirmada", async ({ page }) => 
   await expect(page.getByText(/Pagó y la reserva está cancelada. Devolvé el dinero/)).toBeVisible();
 });
 
+test("A9 · buscar por el código del mensaje de WhatsApp", async ({ page }) => {
+  const proposalId = await seedProposal(uniqueTitle("Codigo"));
+  // Pasada y rechazada: no está en ningún grupo de la bandeja, pero el buscador la encuentra.
+  const { outingId, fareIds } = await seedPublicOuting(proposalId, { startsAt: "2026-01-10T21:00:00-03:00" });
+  const contact = name("Buscada");
+  const { id } = await seedBooking(outingId, fareIds[0], 1, "rejected", { contactName: contact, rejectionReason: "Sin lugar." });
+  const code = id.slice(0, 8).toUpperCase();
+
+  await open(page, "/admin/reservas");
+  await expect(page.getByRole("link", { name: contact })).toHaveCount(0);
+  await page.getByLabel("Buscar por código de reserva").fill(` #${code.toLowerCase()} `);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await expect(page).toHaveURL(/codigo=/);
+  const results = page.locator("section").filter({ has: page.getByRole("heading", { name: "Búsqueda" }) });
+  await expect(results.getByRole("link", { name: contact })).toBeVisible();
+  await expect(results.getByText(`Código ${code}`)).toBeVisible();
+  await results.getByRole("link", { name: contact }).click();
+  await expect(page.getByRole("heading", { level: 1, name: contact })).toBeVisible();
+  await expect(page.getByText(`Código ${code}`).filter({ visible: true })).toBeVisible();
+
+  await open(page, "/admin/reservas?codigo=no-es");
+  await expect(page.getByText(/Escribí el código de 8 letras y números/)).toBeVisible();
+  await open(page, "/admin/reservas?codigo=ffffffff");
+  await expect(page.getByText(/No hay reservas con el código FFFFFFFF/)).toBeVisible();
+});
+
 test("A9 · reserva inexistente o id inválido", async ({ page }) => {
   await open(page, "/admin/reservas/00000000-0000-4000-8000-000000000000");
   await expect(page.getByText(/No encontramos la reserva/)).toBeVisible();
