@@ -42,6 +42,14 @@ export default defineConfig({
       testMatch: /\.spec\.ts/,
       use: { ...devices["Pixel 7"], storageState: "tests/e2e/.auth/state.json" },
     },
+    // iPhone: motor de Safari (WebKit), el que usan todos los navegadores de iOS. Es una emulación
+    // en la PC; no reemplaza probar alguna vez en un iPhone real.
+    {
+      name: "iphone",
+      dependencies: ["setup"],
+      testMatch: /\.spec\.ts/,
+      use: { ...devices["iPhone 13"], storageState: "tests/e2e/.auth/state.json" },
+    },
     {
       name: "escritorio",
       dependencies: ["setup"],

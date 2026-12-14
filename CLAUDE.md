@@ -20,7 +20,7 @@ Proyecto en `C:\laragon\www\reservas` (disco local; no trabajar en la unidad de 
 - Crear el admin: completar `.env.local` (ver `.env.example`) y `npm run create-admin`
 - Desarrollo: `npm run dev`
 - Tests: `npm test` (los de base corren solo contra Supabase local)
-- Smoke tests e2e (Playwright): `npm run test:e2e`. Solo contra Supabase local (se frenan si `.env.local` apunta a otra base); levantan `npm run dev` si no está corriendo. Un smoke test por flujo principal de `docs/flujos.md` (`tests/e2e/admin/a1-…spec.ts`); al sumar un flujo, sumar su test.
+- Smoke tests e2e (Playwright): `npm run test:e2e` (proyectos celular, iphone con WebKit y escritorio; la primera vez, `npx playwright install chromium webkit`). Solo contra Supabase local (se frenan si `.env.local` apunta a otra base); levantan `npm run dev` si no está corriendo. Un smoke test por flujo principal de `docs/flujos.md` (`tests/e2e/admin/a1-…spec.ts`); al sumar un flujo, sumar su test.
 - Lint y tipos: `npm run lint` y `npm run typecheck`
 - Clave de pagos (`PAYMENT_SYNC_KEY`): `npm run payments:key` (la crea o usa la de `.env.local` y carga su hash en la base local). Mercado Pago: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `SITE_URL` (ver `.env.example`).
 

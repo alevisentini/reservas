@@ -59,6 +59,7 @@ test.describe("P3 · reserva completa", () => {
   test("un adulto: se crea pendiente, con los datos normalizados y el código en una cookie privada", async ({
     page,
     context,
+    browserName,
   }) => {
     const o = await outing();
     const contact = contactName();
@@ -98,7 +99,10 @@ test.describe("P3 · reserva completa", () => {
     // El código secreto no va en la URL: queda en una cookie httpOnly que solo viaja a esa reserva.
     expect(page.url()).not.toMatch(/[0-9a-f]{64}/);
     const [cookie] = (await context.cookies(page.url())).filter((c) => c.name === "chimi_reserva");
-    expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: `/reserva/${id}` });
+    expect(cookie).toMatchObject({ httpOnly: true, path: `/reserva/${id}` });
+    // El WebKit de Playwright en Windows no maneja SameSite y siempre informa "None" (Safari en el
+    // iPhone sí respeta Lax): ahí no se controla.
+    if (browserName !== "webkit") expect(cookie.sameSite).toBe("Lax");
     expect(cookie.value).toMatch(/^[0-9a-f]{64}$/);
     const elsewhere = await context.cookies(new URL("/", page.url()).toString());
     expect(elsewhere.some((c) => c.name === "chimi_reserva")).toBe(false);
