@@ -56,3 +56,13 @@ h3 {
   outline: 3px solid var(--color-oro);
   outline-offset: 2px;
 }
+
+/* Papel (lista de asistentes): fondo blanco y márgenes chicos. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body {
+    background: #fff;
+  }
+}

@@ -118,6 +118,12 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
             {confirmed}/{o.capacity} confirmados
           </span>
         </div>
+        <Link
+          href={`/admin/salidas/${o.id}/asistentes`}
+          className="mt-2 inline-flex min-h-11 items-center font-semibold text-azul underline"
+        >
+          Lista de asistentes
+        </Link>
         <OutingStatusActions
           outingId={o.id}
           actions={statusActions(o.status, isPast, fares.length > 0)}

@@ -15,20 +15,23 @@ export type AdminTab = (typeof TABS)[number]["key"];
 export function AdminShell({ active, children }: { active: AdminTab; children: React.ReactNode }) {
   return (
     <>
-      <SiteHeader
-        nav={
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="min-h-11 rounded-full border-2 border-crema px-3 font-titulo text-[14px] tracking-wide text-crema"
-            >
-              Salir
-            </button>
-          </form>
-        }
-      />
-      <main className="mx-auto w-full max-w-[780px] px-4 py-5">
-        <nav aria-label="Secciones del panel" className="mb-5 flex flex-wrap gap-2">
+      {/* Al imprimir (lista de asistentes) solo va el contenido. */}
+      <div className="contents print:hidden">
+        <SiteHeader
+          nav={
+            <form action={signOut}>
+              <button
+                type="submit"
+                className="min-h-11 rounded-full border-2 border-crema px-3 font-titulo text-[14px] tracking-wide text-crema"
+              >
+                Salir
+              </button>
+            </form>
+          }
+        />
+      </div>
+      <main className="mx-auto w-full max-w-[780px] px-4 py-5 print:max-w-none print:p-0">
+        <nav aria-label="Secciones del panel" className="mb-5 flex flex-wrap gap-2 print:hidden">
           {TABS.map((t) => {
             const current = t.key === active;
             return (

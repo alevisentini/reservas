@@ -22,7 +22,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | A7 | Duplicar una salida | Admin | ✅ | Sí |
 | A8 | Borrar una salida o una propuesta | Admin | ✅ | No |
 | A9 | Revisar reservas: aprobar, rechazar o cancelar | Admin | ✅ | Sí |
-| A10 | Participantes de una salida y exportación | Admin | ⏳ fase 5 | Sí |
+| A10 | Participantes de una salida y exportación | Admin | ✅ | Sí |
 | A11 | Ajustes: abrir o cerrar las reservas, WhatsApp e Instagram | Admin | ✅ | Sí |
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
@@ -48,6 +48,8 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/admin/propuestas/[id]` | Propuesta: salidas, fotos, textos y borrar | Admin |
 | `/admin/salidas/nueva?propuesta=[id]` | Nueva salida de una propuesta | Admin |
 | `/admin/salidas/[id]` | Salida: estado, edición, duplicar y borrar | Admin |
+| `/admin/salidas/[id]/asistentes` | Lista de asistentes de la salida, para imprimir | Admin |
+| `/admin/salidas/[id]/asistentes/csv` | Descarga de la lista en CSV (no es una pantalla) | Admin |
 | `/admin/reservas` | Panel, solapa **Reservas**: bandeja de reservas | Admin |
 | `/admin/reservas/[id]` | Reserva: contacto, participantes con DNI, pagos, aprobar, rechazar, cancelar y notas | Admin |
 | `/admin/ajustes` | Panel, solapa **Ajustes**: abrir o cerrar las reservas, WhatsApp e Instagram | Admin |
@@ -243,7 +245,7 @@ Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar
 3. **Esperando el pago**: pendientes con total mayor a $0. Se confirman solas al acreditarse el pago. Por fecha de la salida.
 4. **Confirmadas**: de salidas que no empezaron. Por fecha de la salida.
 
-Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se listan (la lista de asistentes por salida es A10, fase 5).
+Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se listan (los confirmados de cada salida están en su lista de asistentes, A10).
 
 **Ficha de la reserva** (`/admin/reservas/[id]`): estado, total, cuándo y cómo se confirmó (por el pago o por el admin), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle) y notas internas.
 
@@ -260,9 +262,17 @@ Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se li
 
 **Smoke:** bandeja con una reserva de cada grupo, aprobar una pagada sin lugar (avisa que faltan lugares), ficha con DNI y menor, aprobar una sin cargo, guardar notas, rechazar con motivo y cancelar una confirmada pagada.
 
-### A10. Participantes de una salida y exportación ⏳ fase 5 · Smoke
+### A10. Participantes de una salida y exportación ✅ · Smoke
 
-Según la especificación (pantalla admin 4): lista de participantes confirmados con DNI y aclaraciones, exportable (CSV o impresión) para el día de la salida. Se detalla al implementarlo.
+Entrada: **Lista de asistentes**, en la página de la salida (`/admin/salidas/[id]/asistentes`).
+
+- Solo las reservas **confirmadas**. Arriba: "N personas confirmadas de M lugares · K reservas". Si hay pendientes, lo avisa ("Hay N reservas pendientes: no están en la lista hasta que se confirmen.") con un link a la bandeja, sin mostrar sus datos. Si la salida está cancelada, también lo avisa.
+- Una tarjeta por persona, numerada, agrupadas por reserva (por nombre de contacto) y en el orden en que se cargaron: nombre, marca **Menor** (el día de la salida), DNI, edad el día de la salida, tarifa, aclaraciones resaltadas, a nombre de quién está la reserva (link a la ficha), su WhatsApp y, en los menores, el DNI del adulto responsable.
+- **Imprimir:** abre el diálogo de impresión. En papel va una tabla (N.º, columna "Llegó" para marcar, participante, DNI, edad, tarifa, aclaraciones, reserva y adulto responsable), sin la banda ni las solapas del panel.
+- **Descargar CSV:** `asistentes-<salida>-<AAAA-MM-DD>.csv`, armado en el servidor, solo con sesión de admin y sin caché. Para Excel en español: separado por punto y coma, con BOM (acentos) y saltos de línea de Windows. Las celdas que empiezan con `=`, `+`, `-`, `@` o tabulación llevan un apóstrofo adelante, para que Excel no las tome como fórmula (las aclaraciones las escribe quien reserva).
+- Sin confirmadas: "Todavía no hay reservas confirmadas." (sin botones). Salida inexistente o id inválido: "No encontramos la salida".
+
+**Tests:** `tests/e2e/admin/a10-asistentes.spec.ts` (lista, pendientes afuera, impresión, CSV con y sin sesión). La lógica (orden, edad, CSV, fórmulas, nombre del archivo), en `tests/unit/attendees.test.ts`.
 
 ### A11. Ajustes: abrir o cerrar las reservas, WhatsApp e Instagram ✅ · Smoke
 

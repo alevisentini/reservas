@@ -111,6 +111,7 @@ export async function seedBooking(
     contactName?: string;
     birthDates?: string[];
     guardianDni?: string;
+    notes?: string[];
   } = {},
 ): Promise<{ id: string; token: string }> {
   const db = service();
@@ -136,6 +137,8 @@ export async function seedBooking(
     dni: String(dniSeq++),
     fare_id: fareId,
     birth_date: extra.birthDates?.[i] ?? "1990-01-01",
+    notes: extra.notes?.[i] ?? "",
+    position: i,
   }));
   const { error: pError } = await db.from("participants").insert(rows);
   if (pError) throw pError;
