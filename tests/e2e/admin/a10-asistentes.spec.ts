@@ -65,7 +65,7 @@ test("A10 · lista de confirmados con DNI, menores y aclaraciones; impresión y 
   const lines = csv.slice(1).trim().split("\r\n");
   expect(lines).toHaveLength(4);
   expect(lines[0]).toMatch(/^"N\.º";"Participante";"DNI"/);
-  expect(csv).toContain(`"'=Celíaco; sin TACC";"${family}";"3425000000";"30111222"`);
+  expect(csv).toContain(`"'=Celíaco; sin TACC";"${family}";"=""3425000000""";"30111222"`);
   expect(csv).not.toContain("No Va");
 });
 

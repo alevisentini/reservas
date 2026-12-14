@@ -58,10 +58,10 @@ async function AttendeesView({ params }: { params: PageProps<"/admin/salidas/[id
         ← Volver a la salida
       </Link>
       <h1 className="font-titulo text-2xl text-azul print:text-xl">Asistentes</h1>
-      <p className="text-[17px] text-tinta print:text-[13px]">
+      <p className="text-[17px] text-tinta print:text-[14px]">
         {outing.title} · {date}
       </p>
-      <p className="mb-3 text-[15px] text-gris print:text-[12px]">
+      <p className="mb-3 text-[15px] text-gris print:text-[14px]">
         {people === 1 ? "1 persona confirmada" : `${people} personas confirmadas`} de {outing.capacity} lugares
         {list.bookings > 0 ? ` · ${list.bookings === 1 ? "1 reserva" : `${list.bookings} reservas`}` : ""}
       </p>
@@ -73,7 +73,7 @@ async function AttendeesView({ params }: { params: PageProps<"/admin/salidas/[id
         <p className="mb-3 rounded-lg bg-[#FFF0C2] px-3 py-2 text-[15px] text-[#5C3E00] print:hidden">
           {list.pending === 1 ? "Hay 1 reserva pendiente" : `Hay ${list.pending} reservas pendientes`}: no están en la
           lista hasta que se confirmen.{" "}
-          <Link href="/admin/reservas" className="underline">
+          <Link href="/admin/reservas" className="inline-flex min-h-11 items-center underline">
             Ver reservas
           </Link>
         </p>
@@ -110,11 +110,11 @@ async function AttendeesView({ params }: { params: PageProps<"/admin/salidas/[id
                 ) : null}
                 <span className="mt-1 block text-gris">
                   Reserva de{" "}
-                  <Link href={`/admin/reservas/${r.bookingId}`} className="text-azul underline">
+                  <Link href={`/admin/reservas/${r.bookingId}`} className="inline-flex min-h-11 items-center text-azul underline">
                     {r.contactName}
                   </Link>{" "}
                   ·{" "}
-                  <a href={`tel:${r.contactPhone}`} className="text-azul underline">
+                  <a href={`tel:${r.contactPhone}`} className="inline-flex min-h-11 items-center text-azul underline">
                     {r.contactPhone}
                   </a>
                   {r.minor && r.guardianDni ? ` · DNI adulto responsable ${r.guardianDni}` : ""}
@@ -124,7 +124,7 @@ async function AttendeesView({ params }: { params: PageProps<"/admin/salidas/[id
           </ol>
 
           {/* En papel: una tabla con una columna para marcar quién llegó. */}
-          <table className="hidden w-full border-collapse text-left text-[11px] leading-snug print:table">
+          <table className="hidden w-full border-collapse text-left text-[14px] leading-snug print:table">
             <thead>
               <tr>
                 {["N.º", "Llegó", "Participante", "DNI", "Edad", "Tarifa", "Aclaraciones", "Reserva de", "Adulto resp."].map(

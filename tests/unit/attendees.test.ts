@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ageOn,
   attendeesCsv,
+  csvDigits,
   attendeesFileName,
   buildAttendees,
   csvCell,
@@ -89,6 +90,17 @@ describe("csvCell", () => {
   });
 });
 
+describe("csvDigits", () => {
+  it("solo números: como texto para Excel (sin notación científica)", () => {
+    expect(csvDigits("5493425123456")).toBe('"=""5493425123456"""');
+  });
+
+  it("cualquier otra cosa va como una celda común, con la protección de fórmulas", () => {
+    expect(csvDigits("=1+1")).toBe('"\'=1+1"');
+    expect(csvDigits("")).toBe('""');
+  });
+});
+
 describe("attendeesCsv", () => {
   it("BOM, punto y coma, encabezado y una línea por persona con fin de línea de Windows", () => {
     const rows = buildAttendees(
@@ -101,8 +113,8 @@ describe("attendeesCsv", () => {
     expect(lines[0]).toBe(
       '"N.º";"Participante";"DNI";"Edad";"Menor";"Tarifa";"Aclaraciones";"Reserva a nombre de";"WhatsApp";"DNI adulto responsable"',
     );
-    expect(lines[1]).toBe('"1";"Ana";"30111222";"36";"No";"Adulto";"Celíaca\nsin TACC";"Ana";"5493425000000";""');
-    expect(lines[2]).toBe('"2";"Nene";"30111222";"11";"Sí";"Adulto";"";"Ana";"5493425000000";"30111222"');
+    expect(lines[1]).toBe('"1";"Ana";"30111222";"36";"No";"Adulto";"Celíaca\nsin TACC";"Ana";"=""5493425000000""";""');
+    expect(lines[2]).toBe('"2";"Nene";"30111222";"11";"Sí";"Adulto";"";"Ana";"=""5493425000000""";"30111222"');
     expect(lines[3]).toBe("");
   });
 

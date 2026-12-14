@@ -85,6 +85,7 @@ const CSV_HEADER = [
   "WhatsApp",
   "DNI adulto responsable",
 ];
+const PHONE_COLUMN = CSV_HEADER.indexOf("WhatsApp");
 
 /**
  * Una celda de CSV. Entre comillas (las aclaraciones pueden traer ; o saltos de línea). Si empieza
@@ -95,6 +96,16 @@ export function csvCell(value: string | number): string {
   let text = String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Un número largo (WhatsApp) que Excel tiene que dejar como texto: si no, lo muestra en notación
+ * científica (5,49343E+12). Va como la fórmula ="5493425123456", que Excel, LibreOffice y Google
+ * Sheets muestran tal cual. Solo para valores de solo números (los arma la app, no quien reserva);
+ * cualquier otra cosa pasa por csvCell.
+ */
+export function csvDigits(value: string): string {
+  return /^\d{1,20}$/.test(value) ? `"=""${value}"""` : csvCell(value);
 }
 
 /**
@@ -116,7 +127,9 @@ export function attendeesCsv(rows: AttendeeRow[]): string {
       r.contactPhone,
       r.minor ? r.guardianDni : "",
     ]),
-  ].map((cells) => cells.map(csvCell).join(";"));
+  ].map((cells, line) =>
+    cells.map((cell, i) => (line > 0 && i === PHONE_COLUMN ? csvDigits(String(cell)) : csvCell(cell))).join(";"),
+  );
   return `\uFEFF${lines.join("\r\n")}\r\n`;
 }
 

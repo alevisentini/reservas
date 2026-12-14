@@ -57,9 +57,10 @@ h3 {
   outline-offset: 2px;
 }
 
-/* Papel (lista de asistentes): fondo blanco y márgenes chicos. */
+/* Papel (lista de asistentes): apaisado, para que la tabla entre con letra de 14 px. */
 @media print {
   @page {
+    size: A4 landscape;
     margin: 12mm;
   }
   body {
