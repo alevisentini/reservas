@@ -22,14 +22,14 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | A7 | Duplicar una salida | Admin | ✅ | Sí |
 | A8 | Borrar una salida o una propuesta | Admin | ✅ | No |
 | A9 | Revisar reservas: aprobar, rechazar o cancelar | Admin | ✅ | Sí |
-| A10 | Participantes de una salida y exportación | Admin | ⏳ fase 5 | Sí |
+| A10 | Participantes de una salida y exportación | Admin | ✅ | Sí |
 | A11 | Ajustes: abrir o cerrar las reservas, WhatsApp e Instagram | Admin | ✅ | Sí |
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
 | P4 | Pagar con Mercado Pago | Público | ✅ (falta probarlo con las credenciales de prueba del Chimi) | Sí |
 | P5 | Reserva sin pago (total $0) | Público | ✅ (la aprueba el admin en A9) | Sí |
-| P6 | Aviso por WhatsApp | Público | ⏳ fase 5 | No |
+| P6 | Aviso por WhatsApp | Público | ✅ | Sí |
 
 ## Pantallas
 
@@ -38,7 +38,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/` | Portada y cartelera de próximas salidas (una tarjeta por propuesta) | Público |
 | `/propuestas/[id]` | Detalle de una propuesta con sus próximas fechas | Público |
 | `/reservar/[id de la salida]` | Formulario de reserva | Público |
-| `/reserva/[id de la reserva]` | Reserva recibida: resumen, estado y botón para pagar con Mercado Pago | Quien reservó (cookie con el código de la reserva) |
+| `/reserva/[id de la reserva]` | Reserva recibida: resumen, estado, botón para pagar con Mercado Pago y botón de WhatsApp | Quien reservó (cookie con el código de la reserva) |
 | `/reserva/[id]/volver` | Vuelta desde Mercado Pago: registra el pago y lleva a la reserva (no es una pantalla) | Quien reservó |
 | `/api/mercadopago/webhook` | Aviso de Mercado Pago (no es una pantalla) | Mercado Pago, con firma |
 | `/admin/login` | Ingreso al panel | Público |
@@ -48,7 +48,9 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/admin/propuestas/[id]` | Propuesta: salidas, fotos, textos y borrar | Admin |
 | `/admin/salidas/nueva?propuesta=[id]` | Nueva salida de una propuesta | Admin |
 | `/admin/salidas/[id]` | Salida: estado, edición, duplicar y borrar | Admin |
-| `/admin/reservas` | Panel, solapa **Reservas**: bandeja de reservas | Admin |
+| `/admin/salidas/[id]/asistentes` | Lista de asistentes de la salida, para imprimir | Admin |
+| `/admin/salidas/[id]/asistentes/csv` | Descarga de la lista en CSV (no es una pantalla) | Admin |
+| `/admin/reservas` | Panel, solapa **Reservas**: bandeja de reservas y búsqueda por código | Admin |
 | `/admin/reservas/[id]` | Reserva: contacto, participantes con DNI, pagos, aprobar, rechazar, cancelar y notas | Admin |
 | `/admin/ajustes` | Panel, solapa **Ajustes**: abrir o cerrar las reservas, WhatsApp e Instagram | Admin |
 
@@ -229,7 +231,7 @@ Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar
 
 ### A9. Revisar reservas: aprobar, rechazar o cancelar ✅ · Smoke
 
-**Bandeja** (solapa **Reservas**, `/admin/reservas`). Cada reserva muestra contacto, salida, estado, personas, total y el estado del pago. Grupos, en este orden:
+**Bandeja** (solapa **Reservas**, `/admin/reservas`). Cada reserva muestra contacto, salida, estado, personas, total, el estado del pago y su **código** (los primeros 8 caracteres del id, el que va en el mensaje de WhatsApp de P6). Grupos, en este orden:
 1. **Para resolver**: hay plata en juego o la salida se canceló, y algo que hacer. Cada una dice qué:
    - pendiente con pago aprobado ("pagada sin lugar"): aprobarla si se libera un lugar, o cancelarla y devolver el dinero;
    - pendiente con pago de otro monto o moneda: revisar el pago antes de aprobarla;
@@ -243,9 +245,11 @@ Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar
 3. **Esperando el pago**: pendientes con total mayor a $0. Se confirman solas al acreditarse el pago. Por fecha de la salida.
 4. **Confirmadas**: de salidas que no empezaron. Por fecha de la salida.
 
-Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se listan (la lista de asistentes por salida es A10, fase 5).
+Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se listan (los confirmados de cada salida están en su lista de asistentes, A10).
 
-**Ficha de la reserva** (`/admin/reservas/[id]`): estado, total, cuándo y cómo se confirmó (por el pago o por el admin), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle) y notas internas.
+**Buscar por código** (arriba de la bandeja, `/admin/reservas?codigo=…`): acepta el código con o sin `#`, espacios, guiones o minúsculas, o el id entero. Busca entre **todas** las reservas (también pasadas, rechazadas o canceladas) y muestra solo esas, en "Búsqueda" (sin la bandeja), con **Limpiar búsqueda**. Se busca en la base por el rango de ids que empiezan con ese código. Errores: "Escribí el código de 8 letras y números que viene en el mensaje (por ejemplo, 1A2B3C4D)." · "No hay reservas con el código X."
+
+**Ficha de la reserva** (`/admin/reservas/[id]`): código, estado, total, cuándo y cómo se confirmó (por el pago o por el admin), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle) y notas internas.
 
 **Acciones** (solo las que permite el estado; la base lo vuelve a controlar):
 - **Aprobar** (pendiente): revisa el cupo de forma atómica en la base (`approve_booking`). Si no alcanza, no aprueba y avisa "Faltan N lugares: la salida tiene N libres y la reserva es de N."
@@ -260,9 +264,17 @@ Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se li
 
 **Smoke:** bandeja con una reserva de cada grupo, aprobar una pagada sin lugar (avisa que faltan lugares), ficha con DNI y menor, aprobar una sin cargo, guardar notas, rechazar con motivo y cancelar una confirmada pagada.
 
-### A10. Participantes de una salida y exportación ⏳ fase 5 · Smoke
+### A10. Participantes de una salida y exportación ✅ · Smoke
 
-Según la especificación (pantalla admin 4): lista de participantes confirmados con DNI y aclaraciones, exportable (CSV o impresión) para el día de la salida. Se detalla al implementarlo.
+Entrada: **Lista de asistentes**, en la página de la salida (`/admin/salidas/[id]/asistentes`).
+
+- Solo las reservas **confirmadas**. Arriba: "N personas confirmadas de M lugares · K reservas". Si hay pendientes, lo avisa ("Hay N reservas pendientes: no están en la lista hasta que se confirmen.") con un link a la bandeja, sin mostrar sus datos. Si la salida está cancelada, también lo avisa.
+- Una tarjeta por persona, numerada, agrupadas por reserva (por nombre de contacto) y en el orden en que se cargaron: nombre, marca **Menor** (el día de la salida), DNI, edad el día de la salida, tarifa, aclaraciones resaltadas, a nombre de quién está la reserva (link a la ficha), su WhatsApp y, en los menores, el DNI del adulto responsable.
+- **Imprimir:** abre el diálogo de impresión. En papel (A4 apaisado, letra de 14 px) va una tabla (N.º, columna "Llegó" para marcar, participante, DNI, edad, tarifa, aclaraciones, reserva y adulto responsable), sin la banda ni las solapas del panel.
+- **Descargar CSV:** `asistentes-<salida>-<AAAA-MM-DD>.csv`, armado en el servidor, solo con sesión de admin y sin caché. Para Excel en español: separado por punto y coma, con BOM (acentos) y saltos de línea de Windows. Las celdas que empiezan con `=`, `+`, `-`, `@` o tabulación llevan un apóstrofo adelante, para que Excel no las tome como fórmula (las aclaraciones las escribe quien reserva). El WhatsApp va como `="549…"` para que Excel lo deje como texto y no lo muestre en notación científica.
+- Sin confirmadas: "Todavía no hay reservas confirmadas." (sin botones). Salida inexistente o id inválido: "No encontramos la salida".
+
+**Tests:** `tests/e2e/admin/a10-asistentes.spec.ts` (lista, pendientes afuera, impresión, CSV con y sin sesión). La lógica (orden, edad, CSV, fórmulas, nombre del archivo), en `tests/unit/attendees.test.ts`.
 
 ### A11. Ajustes: abrir o cerrar las reservas, WhatsApp e Instagram ✅ · Smoke
 
@@ -274,7 +286,7 @@ Solapa **Ajustes** (`/admin/ajustes`).
 - Si a Mercado Pago le falta configuración, lo avisa con los nombres de las variables que faltan (`MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `PAYMENT_SYNC_KEY`, `SITE_URL` con https), nunca sus valores. Abrir así pide confirmación: las reservas con costo no se podrían pagar o no se confirmarían solas. Las sin cargo funcionan igual.
 
 **Contacto**
-- **WhatsApp**: con código de país y de área (549 + área + número). Acepta espacios, guiones, paréntesis y `+`; se guarda solo con números. Si no empieza con 54 guarda igual, pero avisa. Lo va a usar el botón de aviso por WhatsApp (P6, fase 5).
+- **WhatsApp**: con código de país y de área (549 + área + número). Acepta espacios, guiones, paréntesis y `+`; se guarda solo con números. Si no empieza con 54 guarda igual, pero avisa. Lo usa el botón de WhatsApp de la página de la reserva (P6); vacío, el botón no aparece.
 - **Instagram**: el usuario, con o sin `@`, o el link del perfil; se guarda solo el usuario. Aparece en la portada cuando no hay salidas.
 - Los dos pueden quedar vacíos.
 
@@ -355,8 +367,16 @@ Se decide por el **total de la reserva**, no por la salida: en una salida con ta
 
 **Tests:** `tests/e2e/publico/p5-sin-pago.spec.ts` (y la salida toda gratuita en P3).
 
-### P6. Aviso por WhatsApp ⏳ fase 5
-En la página de la reserva, un botón que abre WhatsApp con un mensaje armado para el Chimi.
+### P6. Aviso por WhatsApp ✅ · Smoke
+En la página de la reserva (`/reserva/[id]`), debajo del resumen: **Escribile al Chimi por WhatsApp**. Abre WhatsApp (`wa.me`, en otra pestaña) con el número de **Ajustes** (A11) y este mensaje:
+
+> ¡Hola Chimi! Soy Ana Pérez. Te escribo por mi reserva para Paseo por la Costanera, dom 20/12 · 18:00 (3 personas). Código de reserva: 1A2B3C4D.
+
+- El código son los primeros 8 caracteres del id de la reserva: el Chimi lo busca en la bandeja (A9). Sin DNI, teléfonos, aclaraciones ni el link de la reserva.
+- Aparece en todos los estados. Sin WhatsApp cargado en Ajustes, no aparece.
+- En "No encontramos esta reserva" (otro navegador) también está, con un mensaje sin datos: "¡Hola Chimi! Tengo una consulta sobre mi reserva."
+
+**Tests:** `tests/e2e/publico/p6-whatsapp.spec.ts` (el link y su mensaje, sin número, otro navegador) y la búsqueda en `tests/e2e/admin/a9-reservas.spec.ts`. La lógica (código, búsqueda, link, mensaje), en `tests/unit/whatsapp.test.ts`.
 
 ---
 

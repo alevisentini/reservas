@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { isMinorOn } from "@/lib/booking-form";
 import { formatOutingDate, formatPrice } from "@/lib/format";
 import { toArgentinaFields } from "@/lib/outing-form";
+import { bookingCode } from "@/lib/whatsapp";
 import { AdminShell } from "../../AdminShell";
 import { NotFoundNote } from "../../NotFoundNote";
 import { AdminNotes, BookingActions } from "../BookingActions";
@@ -75,7 +76,9 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
         · {outingDate}
         {b.outing.status === "cancelled" ? " · salida cancelada" : ""}
       </p>
-      <p className="mb-3 text-[15px] text-gris">Reservó el {formatOutingDate(b.createdAt)}</p>
+      <p className="mb-3 text-[15px] text-gris">
+        Reservó el {formatOutingDate(b.createdAt)} · Código {bookingCode(b.id)}
+      </p>
 
       <section className="mb-6 grid gap-3 rounded-[14px] border-2 border-linea bg-white p-3">
         <div className="flex flex-wrap items-center gap-2 text-[15px]">

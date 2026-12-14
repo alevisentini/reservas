@@ -8,7 +8,9 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { bookingStatusView, payBlockMessage, type StatusTone } from "@/lib/booking-summary";
 import { PayButton } from "./PayButton";
 import { formatOutingDate, formatPrice } from "@/lib/format";
-import { loadBookingSummary } from "./summary-data";
+import { GENERIC_WHATSAPP_TEXT, bookingWhatsappText } from "@/lib/whatsapp";
+import { loadBookingSummary, loadContactWhatsapp } from "./summary-data";
+import { WhatsappButton } from "./WhatsappButton";
 
 export const metadata: Metadata = {
   title: "Tu reserva · CHIMITUR",
@@ -46,7 +48,7 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
   // La cookie está en la ruta en minúsculas (como la devuelve la base) y el navegador compara
   // la ruta distinguiendo mayúsculas: sin esto, /reserva/3F2A… no recibiría la cookie.
   if (id !== id.toLowerCase()) redirect(bookingPath(id.toLowerCase()));
-  const result = await loadBookingSummary(id);
+  const [result, whatsapp] = await Promise.all([loadBookingSummary(id), loadContactWhatsapp()]);
 
   if (result.status === "error") {
     return (
@@ -61,6 +63,9 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
         <div className="rounded-2xl border-[2.5px] border-dashed border-linea px-5 py-8 text-center text-gris">
           <h1 className="mb-1 font-titulo text-lg font-normal text-azul">No encontramos esta reserva</h1>
           Una reserva solo se puede ver desde el navegador donde se hizo. Si tenés dudas, escribile al Chimi.
+        </div>
+        <div className="mt-4">
+          <WhatsappButton phone={whatsapp} text={GENERIC_WHATSAPP_TEXT} />
         </div>
         <Link href="/" className={`mt-3 ${homeLink}`}>
           ← Ver todas las salidas
@@ -146,6 +151,11 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
           </span>
         </div>
       </section>
+
+      <WhatsappButton
+        phone={whatsapp}
+        text={bookingWhatsappText({ bookingId: s.bookingId, contactName: s.contactName, people, outing: s.outing })}
+      />
 
       <p className="text-[15px] text-gris">
         Guardá esta página en favoritos: la podés volver a abrir desde este mismo navegador para ver cómo

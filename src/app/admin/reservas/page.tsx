@@ -9,12 +9,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function BookingsPage() {
+export default function BookingsPage({ searchParams }: PageProps<"/admin/reservas">) {
   return (
     <AdminShell active="bookings">
       <h1 className="mb-4 font-titulo text-2xl text-azul">Reservas</h1>
       <Suspense fallback={<p className="text-gris">Cargando reservas…</p>}>
-        <BookingsInbox />
+        <BookingsInbox searchParams={searchParams} />
         <HydrationMark />
       </Suspense>
     </AdminShell>
