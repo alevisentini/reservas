@@ -5,7 +5,7 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
 ## 1. Usuarios
 
 - **Visitante / cliente:** ve las salidas, reserva y paga con Mercado Pago. No necesita cuenta.
-- **Administrador:** solo el Chimi. Un único usuario con login.
+- **Administrador:** solo el Chimi. Un único usuario con login. Desde Ajustes puede cambiar su contraseña (pidiendo la actual); el email y los olvidos de contraseña se resuelven desde Supabase.
 
 ## 2. Conceptos
 
