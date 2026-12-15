@@ -45,6 +45,16 @@ Por mes: salidas hechas, personas, recaudación y ocupación promedio por propue
 ### Recordatorio por mail el día anterior
 Un mail automático 24 horas antes de la salida, con el punto de encuentro y qué llevar. Usa lo mismo que el mail de confirmación; hace falta una tarea programada (Vercel Cron o Supabase).
 
+### "Me olvidé la contraseña" para el admin
+Un link en el login del panel que le manda al Chimi un mail para elegir una contraseña nueva. Hoy, si se la olvida, hay que ponerle una nueva desde el panel de Supabase.
+- Los mails de Auth (recuperar contraseña, confirmar email) los manda Supabase, no la app. El servidor de mail que trae Supabase de fábrica manda muy pocos y puede no llegar a direcciones externas: hay que configurar en Supabase (Authentication → SMTP) la misma cuenta de Gmail del mail de confirmación.
+- Falta una pantalla para escribir la contraseña nueva al volver del link, con las mismas reglas que "Tu cuenta" (A12).
+
+### Cambiar el email del admin desde el panel
+En Ajustes → "Tu cuenta", junto al cambio de contraseña. Hoy se cambia desde el panel de Supabase.
+- Supabase manda un mail de confirmación a la dirección nueva (y, según la configuración, también a la vieja): necesita el mismo SMTP de Supabase que "Me olvidé la contraseña". Conviene hacer las dos juntas.
+- Pedir la contraseña actual antes de cambiarlo, como en el cambio de contraseña.
+
 ## Largo plazo
 
 ### Confirmación automática por WhatsApp
