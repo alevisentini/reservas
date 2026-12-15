@@ -1,4 +1,5 @@
 import "server-only";
+import { sendConfirmationEmail } from "./confirmation-email-server";
 import { getPayment, mpConfig } from "./mercadopago";
 import { syncPayment, type MpPayment, type SyncResult } from "./payment-sync";
 import { createPublicClient } from "./supabase/public";
@@ -38,6 +39,11 @@ export async function syncPaymentFromMp(paymentId: string, bookingId?: string): 
   if (outcome.ok && outcome.result !== "confirmed" && outcome.result !== "recorded" && outcome.result !== "already_confirmed") {
     // Pagado y no confirmado (sin lugar, salida cancelada, otro monto…): lo resuelve el Chimi.
     console.warn(`Pago ${paymentId} de la reserva ${outcome.bookingId}: ${outcome.result}`);
+  }
+  if (outcome.ok && (outcome.result === "confirmed" || outcome.result === "already_confirmed")) {
+    // También con "already_confirmed": si el primer intento no llegó a mandarlo, este lo manda.
+    // La base lo manda una sola vez, y nunca lanza: un mail que falla no reintenta el pago.
+    await sendConfirmationEmail(outcome.bookingId);
   }
   return outcome;
 }

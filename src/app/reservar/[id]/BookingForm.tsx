@@ -439,7 +439,12 @@ export function BookingForm({
               />
             )}
           </Field>
-          <Field id="contact-email" label="Email (opcional)" error={errorOf("contactEmail")}>
+          <Field
+            id="contact-email"
+            label="Email (opcional)"
+            hint="Si querés recibir la confirmación por mail, escribilo acá."
+            error={errorOf("contactEmail")}
+          >
             {(props) => (
               <input
                 {...props}

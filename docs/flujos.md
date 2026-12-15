@@ -28,9 +28,10 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
-| P4 | Pagar con Mercado Pago | Público | ✅ (falta probarlo con las credenciales de prueba del Chimi) | Sí |
+| P4 | Pagar con Mercado Pago | Público | ✅ (probado en producción con un pago real el 15/12) | Sí |
 | P5 | Reserva sin pago (total $0) | Público | ✅ (la aprueba el admin en A9) | Sí |
 | P6 | Aviso por WhatsApp | Público | ✅ | Sí |
+| P7 | Mail de confirmación | Público | ✅ | Sí |
 
 ## Pantallas
 
@@ -41,6 +42,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/reservar/[id de la salida]` | Formulario de reserva | Público |
 | `/reserva/[id de la reserva]` | Reserva recibida: resumen, estado, botón para pagar con Mercado Pago y botón de WhatsApp | Quien reservó (cookie con el código de la reserva) |
 | `/reserva/[id]/volver` | Vuelta desde Mercado Pago: registra el pago y lleva a la reserva (no es una pantalla) | Quien reservó |
+| `/reserva/[id]/abrir?codigo=…` | Link "Ver mi reserva" del mail de confirmación: deja la cookie y lleva a la reserva (no es una pantalla) | Quien tiene el mail |
 | `/api/mercadopago/webhook` | Aviso de Mercado Pago (no es una pantalla) | Mercado Pago, con firma |
 | `/admin/login` | Ingreso al panel | Público |
 | `/admin` | Panel, solapa **Salidas**: lista de salidas | Admin |
@@ -250,10 +252,11 @@ Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se li
 
 **Buscar por código** (arriba de la bandeja, `/admin/reservas?codigo=…`): acepta el código con o sin `#`, espacios, guiones o minúsculas, o el id entero. Busca entre **todas** las reservas (también pasadas, rechazadas o canceladas) y muestra solo esas, en "Búsqueda" (sin la bandeja), con **Limpiar búsqueda**. Se busca en la base por el rango de ids que empiezan con ese código. Errores: "Escribí el código de 8 letras y números que viene en el mensaje (por ejemplo, 1A2B3C4D)." · "No hay reservas con el código X."
 
-**Ficha de la reserva** (`/admin/reservas/[id]`): código, estado, total, cuándo y cómo se confirmó (por el pago o por el admin), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle) y notas internas.
+**Ficha de la reserva** (`/admin/reservas/[id]`): código, estado, total, cuándo y cómo se confirmó (por el pago o por el admin), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle), el mail de confirmación (P7: "enviado el…", "se está mandando", "no se pudo mandar" o "No dejó email") y notas internas.
 
 **Acciones** (solo las que permite el estado; la base lo vuelve a controlar):
-- **Aprobar** (pendiente): revisa el cupo de forma atómica en la base (`approve_booking`). Si no alcanza, no aprueba y avisa "Faltan N lugares: la salida tiene N libres y la reserva es de N."
+- **Aprobar** (pendiente): revisa el cupo de forma atómica en la base (`approve_booking`). Si no alcanza, no aprueba y avisa "Faltan N lugares: la salida tiene N libres y la reserva es de N." Si aprueba y hay email, manda el mail de confirmación (P7) y lo dice: "Reserva aprobada. Le mandamos el mail de confirmación." (o que no se pudo, o que falta configurarlo).
+- **Enviar mail / Reenviar mail** (confirmada con email): manda el mail de confirmación otra vez, con un link nuevo (el del mail anterior deja de andar). Aparece también si el mail falló o nunca salió.
 - **Rechazar** (pendiente): pide el motivo, que ve quien reservó en su página (`reject_booking`).
 - **Cancelar reserva** (pendiente o confirmada): pide confirmación y libera los lugares (`cancel_booking`). Si tiene un pago aprobado, recuerda devolver el dinero desde Mercado Pago.
 - **Guardar notas**: notas internas, hasta 2000 caracteres. Solo las ve el admin.
@@ -285,6 +288,7 @@ Solapa **Ajustes** (`/admin/ajustes`).
 - Muestra si están **Abiertas** o **Cerradas** (`app_config.bookings_enabled`). Cerradas: nadie puede reservar ni pagar; la cartelera se ve sin el botón "Reservar".
 - **Abrir reservas** / **Cerrar reservas**. Cerrar pide confirmación.
 - Si a Mercado Pago le falta configuración, lo avisa con los nombres de las variables que faltan (`MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `PAYMENT_SYNC_KEY`, `SITE_URL` con https), nunca sus valores. Abrir así pide confirmación: las reservas con costo no se podrían pagar o no se confirmarían solas. Las sin cargo funcionan igual.
+- Si al mail de confirmación (P7) le falta configuración, lo avisa con los nombres de las variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`/`SMTP_PASSWORD`, `MAIL_FROM`, `SITE_URL`): las reservas se confirman igual, pero nadie recibe el mail.
 
 **Contacto**
 - **WhatsApp**: con código de país y de área (549 + área + número). Acepta espacios, guiones, paréntesis y `+`; se guarda solo con números. Si no empieza con 54 guarda igual, pero avisa. Lo usa el botón de WhatsApp de la página de la reserva (P6); vacío, el botón no aparece.
@@ -350,7 +354,7 @@ Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta rese
 1. **¿Cuántos van?** Botones − y + por tarifa. Máximo: 20 personas o los lugares libres (cupo − confirmadas), lo que sea menor. Siempre queda al menos una persona. Los participantes se agrupan en el orden de las tarifas.
 2. **Quiénes van:** por persona, nombre y apellido, DNI (se acepta con puntos), fecha de nacimiento (dd/mm/aaaa; con el teclado numérico del celular, las barras se ponen solas) y aclaraciones opcionales. Si alguien es menor **el día de la salida**, aparece la etiqueta "Menor el día de la salida".
 3. **Adulto responsable** (solo con un menor): uno de los participantes mayores u "Otro adulto que no viaja" con su DNI. Si se saca a la persona elegida, la elección se borra.
-4. **Contacto:** nombre y apellido, WhatsApp (se acepta con `+54`, espacios o guiones; se guardan solo los números) y email opcional.
+4. **Contacto:** nombre y apellido, WhatsApp (se acepta con `+54`, espacios o guiones; se guardan solo los números) y email opcional ("Si querés recibir la confirmación por mail, escribilo acá.", P7).
 5. **Resumen:** total y leyenda: "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). Aviso de privacidad desplegable y casilla de consentimiento obligatoria.
 6. **Enviar reserva:** se crea pendiente y se pasa a `/reserva/[id]`. El código secreto de la reserva queda en una cookie privada de esa página, nunca en la URL.
 
@@ -367,7 +371,7 @@ Al volver atrás desde la reserva recibida no aparece el formulario lleno: "Ya e
 
 Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscripción cerrada, o salida en borrador, cancelada, que ya empezó o inexistente ("Esta salida ya no está disponible").
 
-**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Pago en revisión", "Pago rechazado", "Pago recibido" (pagada pero sin confirmar: la revisa el Chimi), "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. El pago se explica en P4. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
+**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Pago en revisión", "Pago rechazado", "Pago recibido" (pagada pero sin confirmar: la revisa el Chimi), "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. El pago se explica en P4. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días) o el que abrió el link del mail de confirmación (P7); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
 
 **Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 
@@ -378,7 +382,7 @@ En la página de la reserva (`/reserva/[id]`), debajo del estado: **Pagar $X con
 2. Al tocarlo, el servidor vuelve a revisar todo con el código de la cookie, crea el pago en Mercado Pago (Checkout Pro) por el total de la base y manda a la persona a pagar. El link vence a los 30 minutos; no se aceptan pagos en efectivo; el pago queda aprobado o rechazado en el momento.
 3. Al terminar (o con "Volver al sitio"), Mercado Pago lleva a `/reserva/[id]/volver?payment_id=…`. Si quien vuelve tiene la cookie de la reserva, el servidor **consulta ese pago a Mercado Pago** y, si es de esta reserva, lo registra; después redirige a `/reserva/[id]` sin parámetros. Nunca usa el estado que viene en la URL.
 4. Además, Mercado Pago avisa a `/api/mercadopago/webhook` (solo en producción: no puede avisar a la PC). Los avisos que no son de pagos (órdenes, o el formato viejo `?topic=…&id=…`) se contestan 200 sin hacer nada, para que Mercado Pago no los reintente. En los de pagos se verifica la firma con la clave secreta del webhook, se consulta el pago y se registra. Sin firma válida: 401, y queda un renglón en el log ("Aviso de pago … rechazado"). Si falla la consulta o la base, o la API todavía no devuelve el pago recién creado: 500, y Mercado Pago reintenta.
-5. Registrar un pago aprobado, en pesos y por el total **confirma la reserva** con el control de cupo atómico. Sin lugar (u otro monto, o salida cancelada) queda "Pago recibido": pagada sin confirmar, para el Chimi. Un pago rechazado deja la reserva pendiente y se puede volver a pagar.
+5. Registrar un pago aprobado, en pesos y por el total **confirma la reserva** con el control de cupo atómico, y sale el mail de confirmación si dejó email (P7). Sin lugar (u otro monto, o salida cancelada) queda "Pago recibido": pagada sin confirmar, para el Chimi. Un pago rechazado deja la reserva pendiente y se puede volver a pagar.
 
 Errores: sin credenciales de Mercado Pago en el servidor, "Todavía no se puede pagar online. Escribile al Chimi."; si Mercado Pago no responde, "No pudimos conectarnos con Mercado Pago. Probá de nuevo en un ratito."
 
@@ -399,6 +403,18 @@ En la página de la reserva (`/reserva/[id]`), debajo del resumen: **Escribile a
 - En "No encontramos esta reserva" (otro navegador) también está, con un mensaje sin datos: "¡Hola Chimi! Tengo una consulta sobre mi reserva."
 
 **Tests:** `tests/e2e/publico/p6-whatsapp.spec.ts` (el link y su mensaje, sin número, otro navegador) y la búsqueda en `tests/e2e/admin/a9-reservas.spec.ts`. La lógica (código, búsqueda, link, mensaje), en `tests/unit/whatsapp.test.ts`.
+
+### P7. Mail de confirmación ✅ · Smoke
+Cuando una reserva queda **confirmada** y quien reservó dejó su email, le llega un mail (`ESPECIFICACION.md`, sección 6 bis). Un solo mail por reserva; no hay mails al reservar, rechazar ni cancelar.
+
+1. **Cuándo se manda:** al confirmarse por el pago (aviso de Mercado Pago o vuelta a `/reserva/[id]/volver`, P4) o cuando el admin la aprueba (A9). La base lo "toma" una sola vez (`claim_confirmation_email`): si el aviso y la vuelta llegan juntos, sale uno. Si el mail falla, la reserva queda confirmada igual y la ficha del admin lo muestra.
+2. **Asunto:** "Reserva confirmada: Una noche en el cementerio, sáb 20/3 · 21:00".
+3. **Contenido:** salida, fecha y hora (de Argentina), punto de encuentro, personas, total, código de reserva, el botón **Ver mi reserva** y el link al WhatsApp del Chimi (si está cargado en Ajustes). Sin DNI, teléfonos, fechas de nacimiento ni aclaraciones. Los textos van escapados en el HTML.
+4. **Ver mi reserva:** `/reserva/[id]/abrir?codigo=…` con un código secreto propio del mail (la base guarda solo su hash). Si el código es de esa reserva, deja la cookie de la reserva y redirige a `/reserva/[id]`, sin el código en la dirección: anda en cualquier navegador. Si ese navegador ya tenía la cookie, no la pisa. Con un código que no anda: "No encontramos esta reserva". Si el admin reenvía el mail, el link del mail anterior deja de andar.
+5. **Formulario (P3):** debajo del email, "Si querés recibir la confirmación por mail, escribilo acá." El email sigue opcional.
+6. **Desde dónde:** en producción, la cuenta de Gmail del Chimi por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`; ver `.env.example`). En la PC, Mailpit de Supabase local (`http://127.0.0.1:54324`): los mails no salen a nadie. Sin configuración, no se manda y Ajustes lo avisa (A11).
+
+**Tests:** `tests/e2e/publico/p7-mail-confirmacion.spec.ts` (aprobar, el mail en Mailpit sin datos sensibles, el link en otro navegador, reenviar e invalidar el link viejo, sin email, código inventado, aviso del formulario). El armado del mail y la configuración, en `tests/unit/confirmation-email.test.ts`. En la base, `tests/db/confirmation-emails.test.ts` (una sola vez, en curso, reenviar, dos pedidos a la vez, el código del link en `booking_summary`, RLS).
 
 ---
 

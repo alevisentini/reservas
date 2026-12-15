@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
+import { mailSetupMissing } from "@/lib/confirmation-email";
 import { paymentSetupMissing } from "@/lib/settings";
 import { AdminShell } from "../AdminShell";
 import { BookingsSwitch, ContactForm, PasswordForm } from "./SettingsForms";
@@ -38,6 +39,7 @@ async function Settings() {
     );
   }
   const missing = paymentSetupMissing(process.env);
+  const mailMissing = mailSetupMissing(process.env);
   const open = data.bookings_enabled;
 
   return (
@@ -63,6 +65,14 @@ async function Settings() {
           </div>
         ) : (
           <p className="text-[15px] text-ok">Mercado Pago está configurado.</p>
+        )}
+        {mailMissing.length ? (
+          <div className="rounded-xl bg-[#FFF0C2] px-4 py-3 text-[15px] text-[#5C3E00]">
+            <strong>El mail de confirmación no está listo.</strong> Faltan estas variables de entorno del servidor:{" "}
+            {mailMissing.join(", ")}. Las reservas se confirman igual, pero nadie recibe el mail.
+          </div>
+        ) : (
+          <p className="text-[15px] text-ok">El mail de confirmación está configurado.</p>
         )}
         <BookingsSwitch open={open} paymentsReady={missing.length === 0} />
       </section>

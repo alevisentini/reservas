@@ -204,8 +204,23 @@ Cada pago de Mercado Pago de una reserva, tal como lo devolvió la API de Mercad
 - **Índice:** `(booking_id)`.
 - **Acceso:** el admin lee. Nadie escribe desde la API, ni el admin: solo `record_payment`.
 
+### `confirmation_emails` (mail de confirmación)
+Un registro por reserva con el estado del mail de confirmación (`ESPECIFICACION.md`, sección 6 bis) y el hash del código del link "Ver mi reserva" del mail.
+
+| Columna | Tipo | Reglas | Descripción |
+|---|---|---|---|
+| `booking_id` | uuid | PK, FK → `bookings` (cascade) | Reserva. Uno a uno. |
+| `status` | text | `sending`, `sent`, `failed` | Se está mandando, salió o falló. Un `sending` de más de 2 minutos se considera trabado y se puede volver a tomar. |
+| `link_token_hash` | text | sha256 en hexadecimal | Hash del código secreto del link del mail. El código no se guarda. Al reenviar se reemplaza: el link del mail anterior deja de andar. |
+| `attempts` | integer | ≥ 1 | Veces que se tomó el envío. |
+| `sent_at` | timestamptz | opcional | Cuándo salió por última vez. |
+| `updated_at` | timestamptz | | Último cambio. |
+
+- **Acceso:** el admin lee (ficha de la reserva). Nadie escribe desde la API: solo `claim_confirmation_email` y `finish_confirmation_email`.
+- No está en `booking_audit`: es el estado de un envío, no un cambio de la reserva.
+
 ### `private.payment_sync_key` (clave de pagos)
-Hash SHA-256 de la clave con la que el servidor llama a `record_payment`. Una sola fila (`id = 1`). Está en el esquema `private`, que la API de Supabase no expone: nadie la lee ni la escribe desde la API. Se carga con `set_payment_sync_key` (ver "Clave de pagos" abajo).
+Hash SHA-256 de la clave con la que el servidor llama a `record_payment` (y a las funciones del mail de confirmación). Una sola fila (`id = 1`). Está en el esquema `private`, que la API de Supabase no expone: nadie la lee ni la escribe desde la API. Se carga con `set_payment_sync_key` (ver "Clave de pagos" abajo).
 
 ### `booking_audit` (registro de reservas)
 Quién y cuándo cambió una reserva o sus participantes (regla crítica 4 de `CLAUDE.md`).
@@ -249,8 +264,11 @@ Las funciones del admin son `security invoker`: corren con los permisos de quien
 | `outing_availability()` → (outing_id, capacity, confirmed, available) | público y admin | Cupo de cada salida publicada o cerrada: total, confirmados y disponibles. **Solo conteos, nunca datos de personas.** Es `security definer` porque el público no puede leer reservas. Es la única fórmula de cupo: la usan `upcoming_outings` y `create_booking`. |
 | `upcoming_outings(p_proposal_id?)` → (outing_id, proposal_id, starts_at, status, available, bookable) | público y admin | Próximas salidas de la cartelera: publicadas o cerradas, con fecha futura, ordenadas por fecha; opcionalmente de una sola propuesta. `bookable` = publicada y con lugar (la misma regla que aplica `create_booking`; el interruptor general se lee aparte en `app_config`). Solo conteos. |
 | `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni, p_consent)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, access_token, total_amount}`. |
-| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash`; si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, el pago que define cómo sigue (`payment`: estado y detalle de Mercado Pago; uno aprobado si hay, si no uno en revisión, si no el último: el mismo orden que `payment_block`), si se puede pagar (`pay_block`, de `payment_block`), el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
+| `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash` o con el `link_token_hash` del mail de confirmación (`confirmation_emails`); si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, el pago que define cómo sigue (`payment`: estado y detalle de Mercado Pago; uno aprobado si hay, si no uno en revisión, si no el último: el mismo orden que `payment_block`), si se puede pagar (`pay_block`, de `payment_block`), el motivo de rechazo (solo si está rechazada), la salida (fecha, estado, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
 | `record_payment(p_key, p_mp_payment_id, p_booking_id, p_status, p_status_detail, p_amount, p_currency, p_payment_method, p_approved_at)` → jsonb | el servidor (con la clave de pagos) | Registra un pago de Mercado Pago y, si quedó aprobado, intenta confirmar la reserva. Ver "Reglas de `record_payment`" abajo. |
+| `claim_confirmation_email(p_key, p_booking_id, p_link_token_hash, p_resend)` → jsonb | el servidor (con la clave de pagos) o el admin | "Toma" el envío del mail de confirmación una sola vez, con la reserva bloqueada. Devuelve `{result}`: `claimed` (con email, nombre del contacto, total, fecha, título, punto de encuentro y cantidad de personas; **nunca** DNI, teléfono ni aclaraciones), `already_sent` (salvo `p_resend`, el "Reenviar" del admin), `in_progress` (otro pedido lo está mandando), `not_confirmed`, `no_email` o `unknown_booking`. Guarda `p_link_token_hash` como el código del link. Errores: `42501` sin clave ni admin, `22023` si el hash no es sha256 en hexadecimal. |
+| `finish_confirmation_email(p_key, p_booking_id, p_link_token_hash, p_sent)` | el servidor (con la clave de pagos) o el admin | Anota si el mail salió (`sent`, con `sent_at`) o falló (`failed`). Solo si el envío sigue tomado con ese mismo código: no pisa uno posterior. |
+| `private.server_or_admin(p_key)` → boolean | interna (esquema no expuesto) | Admin logueado, o `p_key` cuyo sha256 coincide con `private.payment_sync_key`. La usan las dos funciones del mail. |
 | `approve_booking(p_booking_id)` | admin | Aprueba una reserva **pendiente**. El cupo lo controla el trigger `bookings_confirm_check`. Errores: `CH001` (no existe o no está pendiente), `CH002` (faltan lugares), `CH003` (salida cancelada o en borrador). |
 | `reject_booking(p_booking_id, p_reason)` | admin | Rechaza una reserva **pendiente** con un motivo, que ve quien reservó (de 1 a 500 caracteres, sin espacios en los extremos ni caracteres de control). Errores `CH001`: sin motivo, motivo largo, no existe o no está pendiente. Si tenía un pago aprobado, el dinero se devuelve desde Mercado Pago. |
 | `cancel_booking(p_booking_id)` | admin | Cancela una reserva **pendiente o confirmada** y libera sus lugares. Error `CH001`: no existe, o ya está rechazada o cancelada. Las devoluciones se hacen desde Mercado Pago. |
@@ -368,6 +386,7 @@ Orden en un `update` de `outings`. Antes del cambio corren, en orden alfabético
 | `bookings`, `participants` | **nada** (sin permisos sobre la tabla) | todo |
 | `booking_audit`, `outing_audit` | nada | solo lee |
 | `payments` | **nada** | solo lee (escribe `record_payment`) |
+| `confirmation_emails` | **nada** | solo lee (escriben `claim_confirmation_email` y `finish_confirmation_email`) |
 | `private.payment_sync_key` | nada (esquema no expuesto) | nada |
 
 La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admin`) y en los tests, nunca en el navegador ni en el código de la app.
@@ -398,6 +417,9 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | Cada pago de Mercado Pago una sola vez | `unique` en `payments.mp_payment_id` + `record_payment` | — |
 | Pago confirma solo si es aprobado, en pesos y por el total | `record_payment` | consulta el pago a Mercado Pago (fase 4) |
 | Solo el servidor registra pagos | clave de pagos en `record_payment` | `PAYMENT_SYNC_KEY` solo en el servidor |
+| Un solo mail de confirmación por reserva (aunque lleguen el aviso y la vuelta juntos) | `claim_confirmation_email` (bloquea la reserva; `sending` de menos de 2 minutos) | manda solo si la base lo dio por tomado |
+| El mail sale solo para confirmadas con email, sin datos sensibles | `claim_confirmation_email` (decide y elige los datos) | arma el mail con eso y escapa el HTML |
+| El link del mail abre solo esa reserva | `booking_summary` compara el hash de `confirmation_emails.link_token_hash` | `/reserva/[id]/abrir` deja la cookie solo si `booking_summary` respondió |
 | Rechazo con motivo | check `bookings_rejection_reason_required` + `reject_booking` | campo obligatorio en la ficha de la reserva |
 | Rechazar solo pendientes; cancelar solo pendientes o confirmadas | `reject_booking`, `cancel_booking` (bloquean la reserva) | muestra solo los botones que corresponden |
 | Registro de quién y cuándo | triggers de auditoría | — |
@@ -433,3 +455,4 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | `20261211040000_booking_payment_start.sql` | Fase 4: `payment_block` (cuándo se puede pagar) y `booking_summary` con el último pago y el bloqueo, en lugar del comprobante. |
 | `20261211050000_reject_cancel_booking.sql` | Fase 4: `reject_booking` (con motivo) y `cancel_booking`, para la bandeja de reservas del admin. |
 | `20261211060000_booking_summary_review_first.sql` | Fase 4: `booking_summary` muestra un pago en revisión antes que un rechazo posterior (mismo orden que `payment_block`). |
+| `20261215000000_confirmation_emails.sql` | Mail de confirmación: tabla `confirmation_emails`, `private.server_or_admin`, `claim_confirmation_email`, `finish_confirmation_email` y `booking_summary` que acepta también el código del link del mail. |

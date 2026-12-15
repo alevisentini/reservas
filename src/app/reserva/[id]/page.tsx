@@ -62,7 +62,8 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
       <>
         <div className="rounded-2xl border-[2.5px] border-dashed border-linea px-5 py-8 text-center text-gris">
           <h1 className="mb-1 font-titulo text-lg font-normal text-azul">No encontramos esta reserva</h1>
-          Una reserva solo se puede ver desde el navegador donde se hizo. Si tenés dudas, escribile al Chimi.
+          Una reserva solo se puede ver desde el navegador donde se hizo o con el link del mail de confirmación.
+          Si tenés dudas, escribile al Chimi.
         </div>
         <div className="mt-4">
           <WhatsappButton phone={whatsapp} text={GENERIC_WHATSAPP_TEXT} />

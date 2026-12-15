@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { NOTES_MAX } from "@/lib/admin-bookings";
 import { requireAdmin } from "@/lib/auth";
+import { sendConfirmationEmail, type EmailOutcome } from "@/lib/confirmation-email-server";
 
 export type BookingActionState = { error: string | null; done: string | null };
 
@@ -36,7 +37,43 @@ export async function approveBooking(
   const id = bookingId(formData);
   if (!id) return INVALID;
   const { error } = await supabase.rpc("approve_booking", { p_booking_id: id });
-  return result(error, "Reserva aprobada.");
+  if (error) return result(error, "");
+  const mail = await sendConfirmationEmail(id, { client: supabase });
+  return result(null, `Reserva aprobada.${MAIL_NOTE[mail] ?? ""}`);
+}
+
+/** Lo que se agrega al mensaje según cómo salió el mail de confirmación. */
+const MAIL_NOTE: Partial<Record<EmailOutcome, string>> = {
+  sent: " Le mandamos el mail de confirmación.",
+  failed: " No pudimos mandar el mail de confirmación: probá con Reenviar.",
+  not_configured: " El mail de confirmación no salió: falta configurarlo (ver Ajustes).",
+};
+
+/** Manda otra vez el mail de confirmación (o por primera vez, si había fallado). */
+export async function resendConfirmationEmail(
+  _prev: BookingActionState,
+  formData: FormData,
+): Promise<BookingActionState> {
+  const { supabase } = await requireAdmin();
+  const id = bookingId(formData);
+  if (!id) return INVALID;
+  const mail = await sendConfirmationEmail(id, { client: supabase, resend: true });
+  switch (mail) {
+    case "sent":
+      refresh();
+      return { error: null, done: "Mail de confirmación enviado." };
+    case "no_email":
+      return { error: "Esta reserva no tiene email.", done: null };
+    case "not_confirmed":
+      return { error: "El mail de confirmación se manda solo para reservas confirmadas.", done: null };
+    case "in_progress":
+      return { error: "El mail se está mandando ahora. Esperá un minuto y recargá la página.", done: null };
+    case "not_configured":
+      return { error: "Falta configurar el mail: mirá el aviso en Ajustes.", done: null };
+    default:
+      refresh();
+      return { error: "No pudimos mandar el mail. Probá de nuevo en un rato.", done: null };
+  }
 }
 
 /** Rechazar una pendiente, con un motivo que ve quien reservó (la base lo valida). */

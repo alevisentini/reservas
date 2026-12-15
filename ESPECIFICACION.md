@@ -86,6 +86,17 @@ Decidido al arrancar la fase 4 (reemplaza la transferencia con comprobante y la 
 - **Devoluciones:** fuera de la app, desde Mercado Pago. Al cancelar una reserva pagada, el admin devuelve el dinero allá.
 - **Credenciales:** las de la cuenta de Mercado Pago del Chimi, solo en variables de entorno del servidor.
 
+## 6 bis. Mail de confirmación
+
+Decidido el 15/12, después de la fase 5.
+
+- **Cuándo:** un solo mail, cuando la reserva queda confirmada (pago aprobado o aprobación del admin). No hay mails al reservar, al rechazar ni al cancelar.
+- **A quién:** solo si la persona dejó su email. El email sigue opcional; el formulario avisa: "Si querés recibir la confirmación por mail, escribilo acá."
+- **Qué lleva:** salida, fecha y hora de Argentina, punto de encuentro, cantidad de personas, total, código de reserva, el botón "Ver mi reserva" y el WhatsApp del Chimi. Nunca DNI, teléfonos, fechas de nacimiento ni aclaraciones.
+- **"Ver mi reserva":** abre la reserva desde cualquier navegador, con un código secreto propio del mail (la base guarda solo su hash). Si el admin reenvía el mail, el link del mail anterior deja de andar.
+- **Una sola vez:** aunque la confirmación llegue por el aviso y por la vuelta de Mercado Pago a la vez, se manda un mail. Si falla, la reserva queda confirmada igual y la ficha del admin lo muestra, con un botón para reenviarlo.
+- **Desde dónde:** la cuenta de Gmail del Chimi, por SMTP con una contraseña de aplicación de Google, solo en variables de entorno del servidor. Sin dominio propio por ahora.
+
 ## 7. Privacidad y datos personales
 
 - DNI, restricciones alimentarias y datos de pago son datos sensibles: solo los ve el admin.

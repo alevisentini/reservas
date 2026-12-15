@@ -10,6 +10,7 @@ erDiagram
   outings ||--o{ outing_audit : "registro"
   bookings ||--o{ booking_audit : "registro"
   bookings ||--o{ payments : "pagos"
+  bookings ||--o| confirmation_emails : "mail de confirmación"
 
   proposals {
     uuid id PK
@@ -71,4 +72,10 @@ erDiagram
     uuid booking_id FK
     text mp_payment_id
     text status
+  }
+  confirmation_emails {
+    uuid booking_id PK, FK
+    text status
+    text link_token_hash
+    timestamptz sent_at
   }
