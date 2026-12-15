@@ -25,6 +25,10 @@ Antes de abrir las reservas al público conviene resolver:
 Botón en la ficha de la reserva (y en la lista de asistentes) que abre el WhatsApp del Chimi con el número de la persona y un mensaje ya escrito: confirmación, recordatorio, suspensión por lluvia, cambio de fecha. El Chimi solo toca Enviar.
 - **A favor:** gratis, sin trámites, sale de su número de siempre.
 - **En contra:** un toque por persona; no es automático.
+- **Planificado y suspendido el 15/12**, para retomar más adelante. Lo que surgió al planificarlo:
+  - El teléfono se guarda como lo escribió la persona, solo con los números (`3425123456`, `03425123456`, `5493425123456`…). Para WhatsApp hace falta 549 + área + número: hay que normalizarlo (sacar el 0, agregar 549, sacar el "15" cuando se pueda detectar sin ambigüedad) y no mostrar el botón si no se puede.
+  - Por decidir: qué avisos (confirmación, recordatorio, suspensión o cambio con un espacio para completar, mensaje libre) y si van solo en la ficha o también en la lista de asistentes (para avisar a todos los de una salida).
+  - La app no puede saber si el Chimi tocó Enviar: no se registraría el envío.
 
 ### Lista de espera
 Cuando una salida se llena, la gente se anota; si se libera un lugar, se avisa a los primeros (por mail, o por WhatsApp desde el panel). Encaja con la regla de cupo: las pendientes no retienen lugar.
