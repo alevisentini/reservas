@@ -4,7 +4,7 @@ import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
 import { paymentSetupMissing } from "@/lib/settings";
 import { AdminShell } from "../AdminShell";
-import { BookingsSwitch, ContactForm } from "./SettingsForms";
+import { BookingsSwitch, ContactForm, PasswordForm } from "./SettingsForms";
 
 export const metadata: Metadata = {
   title: "Ajustes · Panel · CHIMITUR",
@@ -24,7 +24,7 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-  const { supabase } = await requireAdmin();
+  const { supabase, user } = await requireAdmin();
   const { data, error } = await supabase
     .from("app_config")
     .select("bookings_enabled, whatsapp, instagram")
@@ -72,6 +72,16 @@ async function Settings() {
           Contacto
         </h2>
         <ContactForm initial={{ whatsapp: data.whatsapp, instagram: data.instagram }} />
+      </section>
+
+      <section aria-labelledby="cuenta" className="grid gap-3 border-t-2 border-linea pt-5">
+        <h2 id="cuenta" className="font-titulo text-lg text-azul">
+          Tu cuenta
+        </h2>
+        <p className="text-[15px] text-tinta">
+          Entrás al panel con <strong className="break-all">{user.email}</strong>.
+        </p>
+        <PasswordForm />
       </section>
     </div>
   );

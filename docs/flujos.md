@@ -24,6 +24,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | A9 | Revisar reservas: aprobar, rechazar o cancelar | Admin | ✅ | Sí |
 | A10 | Participantes de una salida y exportación | Admin | ✅ | Sí |
 | A11 | Ajustes: abrir o cerrar las reservas, WhatsApp e Instagram | Admin | ✅ | Sí |
+| A12 | Cambiar la contraseña del admin | Admin | ✅ | Sí |
 | P1 | Ver la cartelera | Público | ✅ | Sí |
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
@@ -52,7 +53,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | `/admin/salidas/[id]/asistentes/csv` | Descarga de la lista en CSV (no es una pantalla) | Admin |
 | `/admin/reservas` | Panel, solapa **Reservas**: bandeja de reservas y búsqueda por código | Admin |
 | `/admin/reservas/[id]` | Reserva: contacto, participantes con DNI, pagos, aprobar, rechazar, cancelar y notas | Admin |
-| `/admin/ajustes` | Panel, solapa **Ajustes**: abrir o cerrar las reservas, WhatsApp e Instagram | Admin |
+| `/admin/ajustes` | Panel, solapa **Ajustes**: abrir o cerrar las reservas, WhatsApp e Instagram, y cambiar la contraseña | Admin |
 
 Cualquier ruta `/admin/...` sin sesión de admin lleva a `/admin/login`.
 
@@ -295,6 +296,27 @@ Solapa **Ajustes** (`/admin/ajustes`).
 - Instagram inválido: "Escribí el usuario de Instagram (letras, números, punto o guion bajo; hasta 30)."
 
 **Smoke:** abrir y cerrar las reservas (y verlo en la base); guardar WhatsApp e Instagram con errores, después normalizados, y el aviso de un número sin código de país.
+
+### A12. Cambiar la contraseña del admin ✅ · Smoke
+
+Solapa **Ajustes** (`/admin/ajustes`), sección **Tu cuenta**. Hay un solo admin (`ESPECIFICACION.md`, sección 1): no se crean ni se borran usuarios desde la app.
+
+1. Muestra el email con el que entra el admin. El email no se cambia desde la app: Supabase pide confirmarlo por mail, así que se hace desde el panel de Supabase.
+2. **Contraseña actual**, **Contraseña nueva** y **Repetí la contraseña nueva** → **Cambiar contraseña**.
+3. En el servidor: la sesión tiene que ser del admin; la actual se verifica contra Supabase con un cliente aparte, sin tocar la sesión abierta; la nueva, de 12 caracteres a 72 bytes (límite de bcrypt), sin espacios al principio o al final y distinta de la actual.
+4. Al cambiarla, se cierran las demás sesiones del admin (otro celular u otra compu); la actual sigue abierta. Los campos quedan vacíos y las contraseñas nunca vuelven al navegador.
+5. "Listo, cambiaste tu contraseña…"
+
+Si el admin se olvida la contraseña, no hay "Me olvidé la contraseña" (necesitaría mandar mails): se le pone una nueva desde el panel de Supabase (Authentication → Users). `npm run create-admin` no sirve para esto: si el usuario ya existe, no le cambia la contraseña.
+
+**Errores**
+- Actual equivocada: "La contraseña actual no es correcta."
+- Nueva corta: "La contraseña nueva tiene que tener al menos 12 caracteres."
+- Nueva igual a la actual: "La contraseña nueva tiene que ser distinta de la actual."
+- No coinciden: "Las dos contraseñas nuevas no coinciden."
+- Muchos intentos seguidos (Supabase limita los ingresos): "Demasiados intentos. Esperá unos minutos y probá de nuevo."
+
+**Tests:** `tests/e2e/admin/a12-contrasena.spec.ts` (con un admin propio: errores, cambio, otra sesión cerrada, la vieja no entra y la nueva sí). Las validaciones, en `tests/unit/account.test.ts`.
 
 ---
 
