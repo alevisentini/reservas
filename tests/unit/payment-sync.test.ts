@@ -173,11 +173,31 @@ describe("handleWebhook", () => {
     expect(d.sync).toHaveBeenCalledWith("1234567890");
   });
 
-  it("sin firma o con firma inválida: 401 y no consulta nada", async () => {
-    for (const signature of [null, "ts=1,v1=" + "a".repeat(64)]) {
+  it("sin firma o con firma inválida: 401, no consulta nada y lo registra sin datos de la firma", async () => {
+    for (const [signature, reason] of [
+      [null, "sin firma"],
+      ["ts=1,v1=" + "a".repeat(64), "firma inválida"],
+    ] as const) {
       const d = deps();
       expect((await handleWebhook(request({ signature }), d)).status).toBe(401);
       expect(d.sync).not.toHaveBeenCalled();
+      expect(d.log).toHaveBeenCalledWith(expect.stringContaining(`pago 1234567890 rechazado: ${reason}`));
+      expect(d.log).not.toHaveBeenCalledWith(expect.stringContaining("aaaa"));
+    }
+  });
+
+  it("avisos que no son de pagos: 200 sin mirar la firma (así Mercado Pago no los reintenta)", async () => {
+    const unsigned = [
+      // Formato viejo (IPN): ?topic=…&id=…
+      request({ query: "?topic=payment&id=1234567890", body: { resource: "1234567890", topic: "payment" }, signature: null }),
+      request({ query: "?topic=merchant_order&id=99", body: { topic: "merchant_order" }, signature: null }),
+      request({ query: "?data.id=99&type=merchant_order", body: { type: "merchant_order" }, signature: null }),
+    ];
+    for (const req of unsigned) {
+      const d = deps();
+      expect(await handleWebhook(req, d)).toEqual({ status: 200, body: "ignored" });
+      expect(d.sync).not.toHaveBeenCalled();
+      expect(d.log).not.toHaveBeenCalled();
     }
   });
 

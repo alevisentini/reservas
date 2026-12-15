@@ -35,6 +35,18 @@ export function formatOutingDate(iso: string): string {
   return `${weekday} ${parts.day}/${parts.month} · ${parts.hour}:${parts.minute}`;
 }
 
+/**
+ * "sáb 20 mar · 21:00": la fecha sin barras, para textos que van a Mercado Pago (su checkout
+ * borra la "/" y "20/3" quedaba "203").
+ */
+export function formatOutingDateText(iso: string): string {
+  const date = new Date(iso);
+  const time = Object.fromEntries(outingDateParts.formatToParts(date).map((p) => [p.type, p.value]));
+  const { day, month } = formatDayMonth(iso);
+  const weekday = String(time.weekday).replace(".", "");
+  return `${weekday} ${day} ${month} · ${time.hour}:${time.minute}`;
+}
+
 /** Día y mes corto para el óvalo de fecha de las tarjetas: { day: "20", month: "mar" }. */
 export function formatDayMonth(iso: string): { day: string; month: string } {
   const parts = Object.fromEntries(

@@ -21,11 +21,19 @@ export async function loadBookingSummary(bookingId: string): Promise<SummaryResu
     p_token: token,
   });
   if (error) {
-    console.error("booking_summary falló", error.code, error.message);
+    // Al armar la parte fija de la página, Next.js corta los pedidos pendientes cuando termina
+    // (cacheComponents). Ese resultado se descarta y la página se completa con otro pedido: no
+    // es un error de la base y solo ensuciaba los logs.
+    if (!isPrerenderAbort(error.message)) console.error("booking_summary falló", error.code, error.message);
     return { status: "error" };
   }
   const summary = parseBookingSummary(data);
   return summary ? { status: "ok", summary } : { status: "missing" };
+}
+
+/** El mensaje con el que Next.js corta un fetch al terminar el armado previo. */
+function isPrerenderAbort(message: string | undefined): boolean {
+  return typeof message === "string" && message.includes("During prerendering, fetch() rejects");
 }
 
 /** WhatsApp del Chimi (Ajustes), para el botón de aviso. Vacío si no está cargado o si falla. */

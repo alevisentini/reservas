@@ -1,7 +1,7 @@
 // Iniciar el pago de una reserva: revisa que se pueda y crea la preferencia de Mercado Pago.
 // Sin dependencias del servidor: las recibe, así se puede testear sin red ni cookies.
 import { payBlockMessage, type BookingSummary } from "./booking-summary";
-import { formatOutingDate } from "./format";
+import { formatOutingDateText } from "./format";
 import { buildPreference, type Preference } from "./payment-preference";
 
 export type StartPaymentResult = { ok: true; url: string } | { ok: false; error: string; log?: string };
@@ -33,7 +33,7 @@ export async function startPayment(deps: {
   const preference = buildPreference({
     bookingId: summary.bookingId,
     title: summary.outing.title,
-    dateLabel: formatOutingDate(summary.outing.startsAt),
+    dateLabel: formatOutingDateText(summary.outing.startsAt),
     totalAmount: summary.totalAmount,
     siteUrl: deps.siteUrl,
     now: deps.now,

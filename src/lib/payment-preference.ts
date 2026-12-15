@@ -12,7 +12,7 @@ export const EXCLUDED_PAYMENT_TYPES = ["ticket", "atm"] as const;
 
 export type PreferenceInput = {
   bookingId: string;
-  /** Título de la propuesta y fecha ya formateada ("sáb 20/3 · 21:00"). */
+  /** Título de la propuesta y fecha ya formateada, sin barras ("sáb 20 mar · 21:00"). */
   title: string;
   dateLabel: string;
   totalAmount: number;
