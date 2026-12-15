@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { parseProposal, type ProposalField } from "../../src/lib/proposals";
+import {
+  DEFAULT_CANCELLATION_POLICY,
+  parseProposal,
+  PROPOSAL_LIMITS,
+  type ProposalField,
+} from "../../src/lib/proposals";
 
+// La política es obligatoria: si el caso no la trae, va la de siempre.
 const parse = (input: Partial<Record<ProposalField, unknown>>) =>
-  parseProposal((f) => input[f]);
+  parseProposal((f) => (f === "cancellation_policy" && !(f in input) ? DEFAULT_CANCELLATION_POLICY : input[f]));
 
 describe("validación de propuesta", () => {
-  it("acepta una propuesta con solo título", () => {
+  it("acepta una propuesta con solo título (y la política)", () => {
     const r = parse({ title: "Una noche en el cementerio" });
     expect(r.ok).toBe(true);
     if (r.ok) {
@@ -56,5 +62,25 @@ describe("validación de propuesta", () => {
   it("ignora valores que no son texto", () => {
     const r = parse({ title: "Ok", includes: 42 as unknown as string });
     expect(r.ok && r.data.includes).toBe("");
+  });
+
+  it("exige la política de cancelación, multilínea y hasta 2.000 caracteres", () => {
+    const empty = parse({ title: "Ok", cancellation_policy: " \n " });
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) expect(empty.errors.cancellation_policy).toMatch(/política de cancelación/);
+
+    const multi = parse({ title: "Ok", cancellation_policy: " Hasta 48 h: 100 %.\r\nDespués: 50 %. " });
+    expect(multi.ok && multi.data.cancellation_policy).toBe("Hasta 48 h: 100 %.\nDespués: 50 %.");
+
+    expect(PROPOSAL_LIMITS.cancellation_policy).toBe(2000);
+    expect(parse({ title: "Ok", cancellation_policy: "x".repeat(2000) }).ok).toBe(true);
+    const long = parse({ title: "Ok", cancellation_policy: "x".repeat(2001) });
+    expect(!long.ok && long.errors.cancellation_policy).toMatch(/2\.000/);
+  });
+
+  it("el texto de siempre: 24 horas, 100 % antes y nada después", () => {
+    expect(DEFAULT_CANCELLATION_POLICY).toMatch(/24 horas antes/);
+    expect(DEFAULT_CANCELLATION_POLICY).toMatch(/100 %/);
+    expect(DEFAULT_CANCELLATION_POLICY).toMatch(/no hay devolución/);
   });
 });

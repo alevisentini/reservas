@@ -10,6 +10,7 @@ const raw = {
   payment: null,
   pay_block: null,
   rejection_reason: null,
+  cancellation_policy: "Hasta 24 h antes: 100 %.",
   outing: {
     id: "o1",
     starts_at: "2027-07-20T13:00:00+00:00",
@@ -31,6 +32,7 @@ describe("parseBookingSummary", () => {
       payment: null,
       payBlock: null,
       rejectionReason: null,
+      cancellationPolicy: "Hasta 24 h antes: 100 %.",
       outing: {
         id: "o1",
         startsAt: "2027-07-20T13:00:00+00:00",
@@ -128,5 +130,11 @@ describe("payBlockMessage", () => {
     for (const b of [null, "not_pending", "free", "paid", "in_review"] as const) {
       expect(payBlockMessage(b)).toBeNull();
     }
+  });
+});
+
+describe("política de cancelación en el resumen", () => {
+  it("reserva anterior a la política: texto vacío", () => {
+    expect(parseBookingSummary({ ...raw, cancellation_policy: null })?.cancellationPolicy).toBe("");
   });
 });

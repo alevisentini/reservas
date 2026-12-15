@@ -9,7 +9,12 @@ export const PROPOSAL_LIMITS = {
   includes: 1000,
   what_to_bring: 1000,
   notes: 2000,
+  cancellation_policy: 2000,
 } as const;
+
+/** Texto con el que arranca una propuesta nueva (y el que quedó en las existentes). */
+export const DEFAULT_CANCELLATION_POLICY =
+  "Si cancelás hasta 24 horas antes de la salida, te devolvemos el 100 %. Después, no hay devolución. Para cancelar, escribile al Chimi por WhatsApp con tu código de reserva.";
 
 export type ProposalField = keyof typeof PROPOSAL_LIMITS;
 export type ProposalInput = Record<ProposalField, string>;
@@ -41,6 +46,9 @@ export function parseProposal(
 
   const errors: ProposalErrors = {};
   if (values.title === "") errors.title = "Poné un título.";
+  if (values.cancellation_policy === "") {
+    errors.cancellation_policy = "Escribí la política de cancelación.";
+  }
   for (const f of PROPOSAL_FIELDS) {
     const max = PROPOSAL_LIMITS[f];
     if (!errors[f] && charCount(values[f]) > max) {

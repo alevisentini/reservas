@@ -10,14 +10,12 @@ Actualizado al 15/12/2026.
 |---|---|
 | Cambiar la contraseña del admin desde Ajustes (A12) | 15/12 |
 | Mail de confirmación de la reserva, con link para verla desde cualquier dispositivo (P7) | 15/12 |
+| Política de cancelación por propuesta, con copia en cada reserva (de siempre: 24 horas, 100 % antes y nada después) | 15/12 |
+| Aviso de privacidad revisado: se guarda todo para el registro de las salidas; los pedidos de borrado, por WhatsApp | 15/12 |
 
 ## Pendiente de decisión del Chimi
 
-Antes de abrir las reservas al público conviene resolver:
-
-- **Cuánto tiempo se guardan los datos personales.** Hoy la app guarda todo para siempre y la Ley 25.326 pide no guardar datos más de lo necesario. Propuesta: borrar DNI, nacimientos y aclaraciones a los 30 días de la salida, y los contactos a los 180, con un botón "Borrar datos ahora" para quien lo pida.
-- **Política de cancelación.** El texto que se muestra al reservar (por ejemplo, devolución completa hasta 48 horas antes). Conviene que lo lea alguien que conozca Defensa del Consumidor.
-- **Aviso de privacidad.** El texto del formulario es un borrador.
+Nada por ahora. Decidido el 15/12: la conservación de los datos (se guarda todo, siempre; no habrá botón "Borrar datos"), la política de cancelación (una por propuesta) y el aviso de privacidad (`ESPECIFICACION.md`, secciones 6 ter y 7). Conviene que alguien que conozca Defensa del Consumidor lea la política de cancelación de siempre.
 
 ## Mediano plazo
 

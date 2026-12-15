@@ -15,6 +15,7 @@ erDiagram
   proposals {
     uuid id PK
     text title
+    text cancellation_policy
     text cover_photo_path
   }
   proposal_photos {
@@ -44,6 +45,7 @@ erDiagram
     integer total_amount
     text guardian_dni
     text access_token_hash
+    text cancellation_policy "copia al reservar"
   }
   participants {
     uuid id PK

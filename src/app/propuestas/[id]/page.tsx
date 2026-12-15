@@ -83,6 +83,7 @@ async function Detail({ params }: { params: PageProps<"/propuestas/[id]">["param
       <InfoBox title="Qué incluye" text={d.includes} />
       <InfoBox title="Qué llevar" text={d.whatToBring} />
       <InfoBox title="Para tener en cuenta" text={d.notes} />
+      <InfoBox title="Política de cancelación" text={d.cancellationPolicy} />
 
       <section aria-labelledby="fechas" className="mt-7">
         <h2 id="fechas" className={label}>

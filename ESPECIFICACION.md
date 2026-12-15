@@ -9,7 +9,7 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
 
 ## 2. Conceptos
 
-- **Propuesta:** el "formato" de una salida (ej. "Una noche en el cementerio"). Tiene título, descripción, fotos, punto de encuentro, qué incluye, qué llevar.
+- **Propuesta:** el "formato" de una salida (ej. "Una noche en el cementerio"). Tiene título, descripción, fotos, punto de encuentro, qué incluye, qué llevar y su política de cancelación.
 - **Salida:** una fecha concreta de una propuesta. Tiene fecha y hora, cupo (aforo) y estado.
   - Eventos de única vez: una propuesta con una sola salida.
   - Eventos recurrentes: una propuesta con varias salidas. El admin puede **duplicar una salida a otra fecha** o generar varias de una vez (ej. "todos los sábados del mes").
@@ -20,11 +20,11 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
 
 ## 3. Datos
 
-**Propuesta:** título, descripción corta y larga, fotos (una de portada y galería), punto de encuentro, qué incluye, observaciones.
+**Propuesta:** título, descripción corta y larga, fotos (una de portada y galería), punto de encuentro, qué incluye, observaciones, política de cancelación.
 
 **Salida:** propuesta, fecha y hora, cupo total, estado (borrador, publicada, cerrada, cancelada), tarifas.
 
-**Reserva:** salida, nombre y apellido del contacto, teléfono/WhatsApp, email (opcional), estado, pagos de Mercado Pago (número de pago, estado, monto), monto total, fecha de creación, notas internas del admin.
+**Reserva:** salida, nombre y apellido del contacto, teléfono/WhatsApp, email (opcional), estado, pagos de Mercado Pago (número de pago, estado, monto), monto total, fecha de creación, notas internas del admin, copia de la política de cancelación vigente al reservar.
 
 **Participante:** reserva, nombre y apellido, DNI, tarifa elegida, fecha de nacimiento o marca "es menor de 18", aclaraciones (restricciones alimentarias, movilidad, etc.).
 
@@ -57,8 +57,8 @@ Según lo definido: **el lugar queda reservado cuando se confirma el pago**, no 
 
 **Públicas**
 1. Home: portada de marca + lista de próximas salidas (tarjetas).
-2. Detalle de la salida: fotos, descripción, punto de encuentro, tarifas, cupo restante, botón "Reservar".
-3. Formulario de reserva: contacto, participantes (uno por tarifa elegida), aclaraciones, aviso de privacidad.
+2. Detalle de la salida: fotos, descripción, punto de encuentro, política de cancelación, tarifas, cupo restante, botón "Reservar".
+3. Formulario de reserva: contacto, participantes (uno por tarifa elegida), aclaraciones, política de cancelación, aviso de privacidad.
 4. Pago: resumen, monto total y botón "Pagar con Mercado Pago" (en la página de la reserva).
 5. Confirmación: la misma página muestra el estado según el pago (confirmada, pago en proceso, rechazado, pagada sin lugar), más botón que abre WhatsApp con mensaje armado.
 
@@ -96,13 +96,25 @@ Decidido el 15/12, después de la fase 5.
 - **"Ver mi reserva":** abre la reserva desde cualquier navegador, con un código secreto propio del mail (la base guarda solo su hash). Si el admin reenvía el mail, el link del mail anterior deja de andar.
 - **Una sola vez:** aunque la confirmación llegue por el aviso y por la vuelta de Mercado Pago a la vez, se manda un mail. Si falla, la reserva queda confirmada igual y la ficha del admin lo muestra, con un botón para reenviarlo.
 - **Desde dónde:** la cuenta de Gmail del Chimi, por SMTP con una contraseña de aplicación de Google, solo en variables de entorno del servidor. Sin dominio propio por ahora.
+- **Política de cancelación:** el mail lleva la de la reserva (sección 6 ter).
+
+## 6 ter. Política de cancelación
+
+Decidido el 15/12.
+
+- **Por propuesta:** cada propuesta tiene su propia política, porque hay salidas simples y otras más complejas (por ejemplo, viajes a Buenos Aires). El admin la escribe en el editor de la propuesta; es obligatoria, de hasta 2.000 caracteres.
+- **Texto de siempre:** las propuestas nuevas (y las que ya existían) arrancan con: *"Si cancelás hasta 24 horas antes de la salida, te devolvemos el 100 %. Después, no hay devolución. Para cancelar, escribile al Chimi por WhatsApp con tu código de reserva."*
+- **Dónde se ve:** en el detalle de la propuesta, en el formulario de reserva (antes de aceptar: la casilla dice "Leí cómo se usan los datos y la política de cancelación, y acepto…"), en la página de la reserva y en el mail de confirmación.
+- **Copia en cada reserva:** al reservar, la base guarda en la reserva la política vigente. Si el Chimi la cambia después, las reservas hechas siguen con la que aceptaron. La copia no se edita. Las reservas anteriores a esta decisión no tienen copia y no muestran política.
+- **Cómo se cancela:** la persona le escribe al Chimi por WhatsApp; el admin cancela la reserva y devuelve el dinero desde Mercado Pago (sección 6). La app no calcula devoluciones.
 
 ## 7. Privacidad y datos personales
 
 - DNI, restricciones alimentarias y datos de pago son datos sensibles: solo los ve el admin.
 - Nunca se muestran en páginas públicas ni en listados accesibles sin login.
-- Aviso de privacidad y finalidad en el formulario (Ley 25.326).
-- Definir cuánto tiempo se conservan los datos y cómo se borran.
+- Aviso de privacidad y finalidad en el formulario (Ley 25.326). Revisado con el Chimi el 15/12: además de la finalidad, dice que los datos se guardan para llevar el registro de las salidas, que el mail de confirmación sale de la cuenta de Gmail del Chimi y que los datos quedan en los servicios que usa la app para funcionar (base de datos y alojamiento), sin compartirse con terceros para otra cosa.
+- **Conservación (decidido el 15/12):** se guarda todo, siempre, para llevar el registro de las salidas. No hay borrado automático ni botón para borrar.
+- **Pedidos de borrado:** la persona los hace por WhatsApp. El Chimi borra los datos a mano desde Supabase, con ayuda del desarrollo.
 
 ## 8. Fuera del MVP
 
@@ -145,12 +157,13 @@ Devoluciones desde la app, cuentas de usuario, lista de espera, avisos automáti
 - **Teléfono:** se acepta con espacios, guiones, paréntesis o `+54`; se guardan solo los números (8 a 15).
 - **Total de la reserva:** lo calcula la base con los precios vigentes de las tarifas; nunca se toma del navegador.
 - **Lanzamiento por etapas:** la fase 3 se publica sin esperar a la fase 4. Mientras no exista el pago, las reservas quedan **cerradas en la base** (interruptor en la configuración) y el botón "Reservar" no se muestra. Se abren cuando esté la fase 4.
-- **Aviso de privacidad:** lo redacta el desarrollo según la Ley 25.326 y lo revisan el Chimi y el responsable del proyecto antes de abrir las reservas.
-- **Política de cancelación:** no se muestra hasta tener el texto (sección 10).
+- **Aviso de privacidad:** lo redacta el desarrollo según la Ley 25.326 y lo revisan el Chimi y el responsable del proyecto antes de abrir las reservas (revisado el 15/12, sección 7).
+- **Política de cancelación:** no se mostraba hasta tener el texto. Decidida el 15/12: una por propuesta (sección 6 ter).
 
 ## 10. Decisiones pendientes (para el Chimi)
 
-- [ ] Texto de la política de cancelación que se muestra al reservar.
+- [x] Política de cancelación: una por propuesta; la de siempre es 24 horas (100 % antes, nada después) (decidido el 15/12, sección 6 ter).
+- [x] Conservación de los datos: se guarda todo, siempre; los pedidos de borrado, por WhatsApp (decidido el 15/12, sección 7).
 - [ ] Cuenta de Mercado Pago del Chimi con una aplicación de Checkout Pro y sus credenciales (de prueba y de producción).
 - [x] Medios de pago: sin efectivo, solo medios que se acreditan en el momento (decidido en la fase 4, sección 6).
 - [x] Vencimiento del link de pago: 30 minutos (decidido en la fase 4, sección 6).

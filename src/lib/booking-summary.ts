@@ -23,6 +23,8 @@ export type BookingSummary = {
   /** null = se puede pagar ahora. */
   payBlock: PayBlock | null;
   rejectionReason: string | null;
+  /** Política de cancelación que aceptó al reservar ("" en reservas anteriores a la política). */
+  cancellationPolicy: string;
   outing: {
     id: string;
     startsAt: string;
@@ -68,6 +70,7 @@ export function parseBookingSummary(raw: unknown): BookingSummary | null {
       : null,
     payBlock: block === null ? null : PAY_BLOCKS.includes(block) ? (block as PayBlock) : "not_pending",
     rejectionReason: str(raw.rejection_reason) || null,
+    cancellationPolicy: str(raw.cancellation_policy),
     outing: {
       id: str(o.id),
       startsAt: str(o.starts_at),

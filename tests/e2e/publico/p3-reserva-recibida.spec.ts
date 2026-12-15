@@ -12,6 +12,7 @@ import {
   plus,
   submit,
 } from "../support/booking";
+import { service } from "../support/env";
 import { open } from "../support/nav";
 import { futureDate, seedBooking, seedProposal, seedPublicOuting, setBookingsEnabled, uniqueTitle } from "../support/seed";
 
@@ -114,6 +115,25 @@ test.describe("P3 · reserva recibida", () => {
     } finally {
       await other.close();
     }
+  });
+
+  test("muestra la política de cancelación que se aceptó, aunque después cambie", async ({ page }) => {
+    const proposalId = await seedProposal(uniqueTitle("Politica"), {
+      cancellation_policy: "Hasta 72 horas antes: 100 %.\nDespués: 50 %.",
+    });
+    const { outingId, fareIds } = await seedPublicOuting(proposalId, { date: futureDate(20), fares: FARES });
+    const b = await seedBooking(outingId, fareIds[0], 1, "pending", { totalAmount: 7000 });
+    const { error } = await service()
+      .from("proposals")
+      .update({ cancellation_policy: "Sin devolución." })
+      .eq("id", proposalId);
+    if (error) throw error;
+
+    await giveBookingCookie(page, b.id, b.token);
+    await open(page, `/reserva/${b.id}`);
+    const policy = page.getByRole("region", { name: "Política de cancelación" });
+    await expect(policy).toContainText(/Hasta 72 horas antes: 100 %\.\s+Después: 50 %\./);
+    await expect(policy).not.toContainText("Sin devolución.");
   });
 
   test("al volver atrás no se puede mandar la misma reserva otra vez", async ({ page }) => {

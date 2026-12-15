@@ -20,6 +20,7 @@ const data: ConfirmationData = {
   startsAt: "2027-03-20T21:00:00-03:00",
   title: "Una noche en el cementerio",
   meetingPoint: "Puerta del cementerio, Blas Parera 6000",
+  cancellationPolicy: "Hasta 24 horas antes: 100 %.\nDespués, nada.",
   people: 2,
 };
 
@@ -79,11 +80,17 @@ describe("parseClaim", () => {
     starts_at: data.startsAt,
     title: data.title,
     meeting_point: data.meetingPoint,
+    cancellation_policy: data.cancellationPolicy,
     people: 2,
   };
 
   it("lee un envío tomado", () => {
     expect(parseClaim(raw)).toEqual({ result: "claimed", data });
+  });
+
+  it("reserva anterior a la política: sin texto", () => {
+    const claim = parseClaim({ ...raw, cancellation_policy: null });
+    expect(claim).toMatchObject({ result: "claimed", data: { cancellationPolicy: "" } });
   });
 
   it("pasa los otros resultados y rechaza lo raro", () => {
@@ -137,15 +144,35 @@ describe("buildConfirmationEmail", () => {
     expect(mail.text).not.toContain("wa.me");
   });
 
+  it("lleva la política de cancelación de la reserva, con sus saltos de línea", () => {
+    const mail = buildConfirmationEmail({ bookingId: BOOKING, data, link, whatsapp: "" });
+    expect(mail.text).toContain("Política de cancelación:\nHasta 24 horas antes: 100 %.\nDespués, nada.");
+    expect(mail.html).toContain("Política de cancelación");
+    expect(mail.html).toContain("Hasta 24 horas antes: 100 %.<br>Después, nada.");
+  });
+
+  it("sin política (reserva anterior): no muestra la sección", () => {
+    const mail = buildConfirmationEmail({ bookingId: BOOKING, data: { ...data, cancellationPolicy: "  " }, link, whatsapp: "" });
+    expect(mail.text).not.toContain("Política de cancelación");
+    expect(mail.html).not.toContain("Política de cancelación");
+  });
+
   it("escapa en el HTML lo que escribieron el admin y quien reservó", () => {
     const mail = buildConfirmationEmail({
       bookingId: BOOKING,
-      data: { ...data, contactName: "<script>alert(1)</script>", title: 'Salida "rara" & <b>', meetingPoint: "<img src=x>" },
+      data: {
+        ...data,
+        contactName: "<script>alert(1)</script>",
+        title: 'Salida "rara" & <b>',
+        meetingPoint: "<img src=x>",
+        cancellationPolicy: "<iframe src=x>",
+      },
       link,
       whatsapp: "",
     });
     expect(mail.html).not.toContain("<script>");
     expect(mail.html).not.toContain("<img src=x>");
+    expect(mail.html).not.toContain("<iframe");
     expect(mail.html).toContain("&lt;script&gt;");
     expect(mail.html).toContain("Salida &quot;rara&quot; &amp; &lt;b&gt;");
   });

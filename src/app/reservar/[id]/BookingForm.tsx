@@ -31,11 +31,13 @@ export function BookingForm({
   fares,
   outingDate,
   maxParticipants,
+  cancellationPolicy,
 }: {
   outingId: string;
   fares: BookingFare[];
   outingDate: string;
   maxParticipants: number;
+  cancellationPolicy: string;
 }) {
   const [state, formAction, pending] = useActionState<BookingState, FormData>(
     createBooking.bind(null, outingId),
@@ -481,6 +483,17 @@ export function BookingForm({
             : "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago."}
         </p>
 
+        {cancellationPolicy ? (
+          <section
+            aria-labelledby="cancellation-policy"
+            className="rounded-[14px] border-[1.5px] border-linea bg-white px-4 py-3 text-[15px]"
+          >
+            <h3 id="cancellation-policy" className="mb-1 font-semibold text-azul">
+              Política de cancelación
+            </h3>
+            <p className="whitespace-pre-line">{cancellationPolicy}</p>
+          </section>
+        ) : null}
         <PrivacyNotice />
         <label className="flex items-start gap-3">
           <input
@@ -495,8 +508,8 @@ export function BookingForm({
             }}
           />
           <span className="text-[15px]">
-            Leí cómo se usan los datos y acepto que se usen para esta reserva, incluidas las
-            aclaraciones de salud.
+            Leí cómo se usan los datos y la política de cancelación, y acepto que los datos se usen
+            para esta reserva, incluidas las aclaraciones de salud.
           </span>
         </label>
         <FieldError id="consent-error" message={errorOf("consent")} />
@@ -596,7 +609,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-/** Aviso de privacidad (Ley 25.326). Borrador a revisar por el Chimi antes de abrir las reservas. */
+/** Aviso de privacidad (Ley 25.326), revisado con el Chimi el 15/12/2026. */
 function PrivacyNotice() {
   return (
     <details className="rounded-[14px] border-[1.5px] border-linea bg-white px-4 py-3 text-[15px]">
@@ -612,7 +625,13 @@ function PrivacyNotice() {
         <p>
           Las aclaraciones de salud son datos sensibles: son opcionales y las pedimos solo para
           cuidarte durante la salida. Nada de esto se publica ni se comparte con terceros, y solo lo
-          ve el Chimi.
+          ve el Chimi. Los datos quedan guardados en los servicios que usa la app para funcionar (la
+          base de datos y el alojamiento de la página), que no los usan para otra cosa.
+        </p>
+        <p>
+          Guardamos los datos de tus reservas para llevar el registro de las salidas, salvo que nos
+          pidas borrarlos. Si dejás tu email, te mandamos la confirmación desde la cuenta de Gmail del
+          Chimi.
         </p>
         <p>
           El pago lo hacés en Mercado Pago, que trata tus datos de pago según sus propias políticas. A

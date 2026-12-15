@@ -153,6 +153,18 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
         </div>
       </section>
 
+      {s.cancellationPolicy ? (
+        <section
+          aria-labelledby="cancelacion"
+          className="rounded-[14px] border-[1.5px] border-linea bg-white px-4 py-3 text-[15px]"
+        >
+          <h2 id="cancelacion" className={label}>
+            Política de cancelación
+          </h2>
+          <p className="whitespace-pre-line">{s.cancellationPolicy}</p>
+        </section>
+      ) : null}
+
       <WhatsappButton
         phone={whatsapp}
         text={bookingWhatsappText({ bookingId: s.bookingId, contactName: s.contactName, people, outing: s.outing })}

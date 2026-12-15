@@ -24,7 +24,15 @@ const FIELDS: FieldSpec[] = [
   { name: "includes", label: "Qué incluye", rows: 3 },
   { name: "what_to_bring", label: "Qué llevar", rows: 3 },
   { name: "notes", label: "Observaciones", hint: "Por ejemplo: qué pasa si llueve.", rows: 3 },
+  {
+    name: "cancellation_policy",
+    label: "Política de cancelación",
+    hint: "La ve quien reserva y la acepta. Cada reserva guarda la que estaba al reservar: si la cambiás, las reservas hechas no cambian.",
+    rows: 4,
+  },
 ];
+
+const REQUIRED: ProposalField[] = ["title", "cancellation_policy"];
 
 const inputClass =
   "w-full rounded-[10px] border-2 border-linea bg-white px-3 py-2.5 text-base focus:border-celeste focus:outline-none aria-[invalid=true]:border-rojo";
@@ -50,13 +58,14 @@ export function ProposalForm({ id, initial }: { id: string | null; initial: Prop
           <div key={f.name} className="grid gap-1">
             <label htmlFor={f.name} className="text-[14px] font-semibold text-gris">
               {f.label}
-              {f.name === "title" ? <span className="text-rojo-osc"> *</span> : null}
+              {REQUIRED.includes(f.name) ? <span className="text-rojo-osc"> *</span> : null}
             </label>
             {f.rows ? (
               <textarea
                 id={f.name}
                 name={f.name}
                 rows={f.rows}
+                required={REQUIRED.includes(f.name)}
                 maxLength={PROPOSAL_LIMITS[f.name]}
                 defaultValue={state.values[f.name]}
                 aria-invalid={error ? true : undefined}

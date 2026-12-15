@@ -26,7 +26,10 @@ test("P7 · al aprobar llega el mail, el link abre la reserva en otro navegador 
   page,
   browser,
 }) => {
-  const proposalId = await seedProposal(uniqueTitle("Mail"), { meeting_point: "Puente Colgante" });
+  const proposalId = await seedProposal(uniqueTitle("Mail"), {
+    meeting_point: "Puente Colgante",
+    cancellation_policy: "Hasta 48 horas antes: 100 %.",
+  });
   const { outingId, fareIds } = await seedPublicOuting(proposalId, {
     date: futureDate(27),
     fares: [{ name: "Menores", price: 0 }],
@@ -48,6 +51,7 @@ test("P7 · al aprobar llega el mail, el link abre la reserva en otro navegador 
   expect(text).toContain("Tu reserva está confirmada");
   expect(text).toContain("Puente Colgante");
   expect(text).toContain("2 personas");
+  expect(text).toMatch(/Política de cancelación:\s+Hasta 48 horas antes: 100 %\./);
   expect(text).toContain(id.slice(0, 8).toUpperCase());
   expect(text).not.toContain("3425000000"); // ni el teléfono ni DNI
   const firstLink = bookingLinkIn(text);

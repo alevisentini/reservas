@@ -3,7 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { HydrationMark } from "@/components/HydrationMark";
 import { requireAdmin } from "@/lib/auth";
-import { PROPOSAL_FIELDS, type ProposalInput } from "@/lib/proposals";
+import {
+  DEFAULT_CANCELLATION_POLICY,
+  PROPOSAL_FIELDS,
+  type ProposalInput,
+} from "@/lib/proposals";
 import { AdminShell } from "../../AdminShell";
 import { ProposalForm } from "../ProposalForm";
 
@@ -12,7 +16,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const EMPTY = Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f, ""])) as ProposalInput;
+const EMPTY = {
+  ...(Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f, ""])) as ProposalInput),
+  cancellation_policy: DEFAULT_CANCELLATION_POLICY,
+};
 
 export default function NewProposalPage() {
   return (
