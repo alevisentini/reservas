@@ -123,6 +123,10 @@ export type WebhookOutcome = { status: 200 | 401 | 500; body: string };
  * Atiende un aviso de Mercado Pago. Solo los avisos de pagos, con firma válida, disparan la
  * consulta del pago. Responde 200 a lo que no hay que reintentar y 500 si falló la consulta o la
  * base (Mercado Pago vuelve a avisar).
+ *
+ * Los avisos que no son de pagos (órdenes, o el formato viejo "?topic=…&id=…", que no viene
+ * firmado igual) se contestan 200 antes de mirar la firma: no cambian nada y, con un 401,
+ * Mercado Pago los reintenta durante horas.
  */
 export async function handleWebhook(
   req: { url: string; headers: { get(name: string): string | null }; body: unknown },
@@ -140,20 +144,26 @@ export async function handleWebhook(
     url.searchParams.get("data.id") ??
     (typeof bodyData.id === "string" || typeof bodyData.id === "number" ? String(bodyData.id) : null);
 
+  // Otros avisos (órdenes, formato viejo…) no cambian nada acá.
+  if (type !== "payment" || !dataId) return { status: 200, body: "ignored" };
+
   if (!deps.secret) {
     deps.log("Aviso de Mercado Pago sin MP_WEBHOOK_SECRET configurado");
     return { status: 500, body: "not configured" };
   }
+  const signature = req.headers.get("x-signature");
   const valid = verifyWebhookSignature({
     secret: deps.secret,
-    signature: req.headers.get("x-signature"),
+    signature,
     requestId: req.headers.get("x-request-id"),
     dataId,
   });
-  if (!valid) return { status: 401, body: "invalid signature" };
-
-  // Otros avisos (órdenes, contracargos…) no cambian nada acá.
-  if (type !== "payment" || !dataId) return { status: 200, body: "ignored" };
+  if (!valid) {
+    // Sin datos de la firma ni de la clave: solo lo necesario para diagnosticar.
+    const id = PAYMENT_ID.test(dataId) ? dataId : "(no numérico)";
+    deps.log(`Aviso de pago ${id} rechazado: ${signature ? "firma inválida" : "sin firma"} (¿MP_WEBHOOK_SECRET?)`);
+    return { status: 401, body: "invalid signature" };
+  }
 
   try {
     const result = await deps.sync(dataId);

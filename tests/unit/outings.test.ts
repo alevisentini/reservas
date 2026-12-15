@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canTransition, statusActions, type OutingStatus } from "../../src/lib/outings";
-import { formatOutingDate, formatPrice } from "../../src/lib/format";
+import { formatOutingDate, formatOutingDateText, formatPrice } from "../../src/lib/format";
 
 describe("formato de precio", () => {
   it("usa pesos con punto de miles", () => {
@@ -62,5 +62,11 @@ describe("formato de fecha de salida", () => {
   it("convierte desde UTC a hora argentina", () => {
     // 00:30 UTC del domingo = 21:30 del sábado en Argentina
     expect(formatOutingDate("2027-03-21T00:30:00Z")).toBe("sáb 20/3 · 21:30");
+  });
+
+  it("sin barras, con el mes en letras (para Mercado Pago)", () => {
+    expect(formatOutingDateText("2027-03-20T21:00:00-03:00")).toBe("sáb 20 mar · 21:00");
+    expect(formatOutingDateText("2026-12-21T13:02:00-03:00")).toBe("lun 21 dic · 13:02");
+    expect(formatOutingDateText("2027-03-21T00:30:00Z")).toBe("sáb 20 mar · 21:30");
   });
 });

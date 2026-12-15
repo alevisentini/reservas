@@ -15,7 +15,7 @@ const ID = "3f2a1c4e-0000-4000-8000-000000000001";
 const input = {
   bookingId: ID,
   title: "Una noche en el cementerio",
-  dateLabel: "sáb 20/3 · 21:00",
+  dateLabel: "sáb 20 mar · 21:00",
   totalAmount: 14000,
   siteUrl: "https://chimitur.vercel.app",
   now: NOW,
@@ -27,7 +27,7 @@ describe("buildPreference", () => {
     expect(p.items).toEqual([
       {
         id: ID,
-        title: "Una noche en el cementerio · sáb 20/3 · 21:00",
+        title: "Una noche en el cementerio · sáb 20 mar · 21:00",
         quantity: 1,
         unit_price: 14000,
         currency_id: "ARS",
@@ -187,7 +187,7 @@ describe("startPayment", () => {
     const [preference] = create.mock.calls[0];
     expect(preference.items[0]).toMatchObject({
       unit_price: 14000,
-      title: "Una noche en el cementerio · sáb 20/3 · 21:00",
+      title: "Una noche en el cementerio · sáb 20 mar · 21:00",
     });
   });
 
