@@ -1,0 +1,68 @@
+# Ideas para CHIMITUR
+
+Funcionalidades posibles para después del MVP, ordenadas por cuánto le sirven al Chimi frente a lo que cuestan. Nada de esto está decidido: cada idea se charla y se especifica en `ESPECIFICACION.md` antes de programarla.
+
+Actualizado al 15/12/2026.
+
+## Ya hecho después del MVP
+
+| Qué | Cuándo |
+|---|---|
+| Cambiar la contraseña del admin desde Ajustes (A12) | 15/12 |
+| Mail de confirmación de la reserva, con link para verla desde cualquier dispositivo (P7) | 15/12 |
+
+## Pendiente de decisión del Chimi
+
+Antes de abrir las reservas al público conviene resolver:
+
+- **Cuánto tiempo se guardan los datos personales.** Hoy la app guarda todo para siempre y la Ley 25.326 pide no guardar datos más de lo necesario. Propuesta: borrar DNI, nacimientos y aclaraciones a los 30 días de la salida, y los contactos a los 180, con un botón "Borrar datos ahora" para quien lo pida.
+- **Política de cancelación.** El texto que se muestra al reservar (por ejemplo, devolución completa hasta 48 horas antes). Conviene que lo lea alguien que conozca Defensa del Consumidor.
+- **Aviso de privacidad.** El texto del formulario es un borrador.
+
+## Mediano plazo
+
+### Avisar por WhatsApp desde el panel
+Botón en la ficha de la reserva (y en la lista de asistentes) que abre el WhatsApp del Chimi con el número de la persona y un mensaje ya escrito: confirmación, recordatorio, suspensión por lluvia, cambio de fecha. El Chimi solo toca Enviar.
+- **A favor:** gratis, sin trámites, sale de su número de siempre.
+- **En contra:** un toque por persona; no es automático.
+
+### Lista de espera
+Cuando una salida se llena, la gente se anota; si se libera un lugar, se avisa a los primeros (por mail, o por WhatsApp desde el panel). Encaja con la regla de cupo: las pendientes no retienen lugar.
+
+### Devoluciones desde la app
+Botón "Devolver" en la ficha que use la API de Mercado Pago, en lugar de ir a la cuenta de Mercado Pago. El aviso de devolución ya funciona (la ficha muestra "Devuelto" sola). Habilitaría devoluciones parciales (por ejemplo, 50 % si se cancela con poca anticipación) si la política de cancelación las prevé.
+
+### Pasar una reserva a otra fecha
+Para las suspensiones por lluvia: mover la reserva (con su pago) a otra salida de la misma propuesta, con el control de cupo. Hoy hay que cancelar y volver a reservar y pagar.
+
+### Reportes simples
+Por mes: salidas hechas, personas, recaudación y ocupación promedio por propuesta. Ayuda a decidir qué salidas repetir.
+
+### Recordatorio por mail el día anterior
+Un mail automático 24 horas antes de la salida, con el punto de encuentro y qué llevar. Usa lo mismo que el mail de confirmación; hace falta una tarea programada (Vercel Cron o Supabase).
+
+## Largo plazo
+
+### Confirmación automática por WhatsApp
+Como el mail de confirmación, pero por WhatsApp, a todos (el teléfono es obligatorio). Requiere la WhatsApp Business Platform de Meta: cuenta de negocio, un número dedicado, plantillas aprobadas y un costo por mensaje. El paso a paso está en [`guia-whatsapp-meta.md`](guia-whatsapp-meta.md). Tiene sentido cuando haya volumen o si los avisos manuales se vuelven pesados.
+
+### Avisos automáticos por WhatsApp
+Con la misma cuenta de Meta: recordatorio del día anterior, suspensión a todos los de una salida, cambio de fecha. Cada tipo de aviso necesita su plantilla.
+
+### Un ayudante con acceso limitado
+Un segundo usuario que solo vea la lista de asistentes el día de la salida (por ejemplo, alguien que recibe a la gente). Solo si el Chimi trabaja con más personas: suma un rol y más gente con acceso a datos sensibles.
+
+### Cupones y precios especiales
+Descuentos para grupos, escuelas o quienes vuelven; códigos promocionales para difundir en Instagram.
+
+### Reseñas después de la salida
+Un mail (o WhatsApp) después de la salida con un link para dejar comentario y fotos, que se muestren en la propuesta. Sirve como prueba social para quien llega desde Instagram.
+
+### Dominio propio
+Por ejemplo `chimitur.com.ar`: el sitio se ve más serio y los mails pueden salir de `reservas@chimitur.com.ar` en lugar del Gmail del Chimi, con mejor llegada a la bandeja de entrada.
+
+## Lo que no haríamos
+
+- **Cuentas de usuario para el público.** Reservar sin registrarse es una ventaja cuando la gente llega desde Instagram en el celular.
+- **Mandar WhatsApp con librerías no oficiales** (que manejan un WhatsApp común como si fuera una persona). Violan los términos de WhatsApp y pueden hacer que bloqueen el número del Chimi.
+- **Cobrar por fuera de Mercado Pago** (transferencia con comprobante). Se reemplazó en la fase 4 porque obligaba a revisar cada pago a mano.
