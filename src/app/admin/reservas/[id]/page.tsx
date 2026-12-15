@@ -4,13 +4,14 @@ import { Suspense } from "react";
 import { HydrationMark } from "@/components/HydrationMark";
 import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL, bookingTodo } from "@/lib/admin-bookings";
 import { requireAdmin } from "@/lib/auth";
+import { confirmationEmailView, type EmailRecord } from "@/lib/confirmation-email";
 import { isMinorOn } from "@/lib/booking-form";
 import { formatOutingDate, formatPrice } from "@/lib/format";
 import { toArgentinaFields } from "@/lib/outing-form";
 import { bookingCode } from "@/lib/whatsapp";
 import { AdminShell } from "../../AdminShell";
 import { NotFoundNote } from "../../NotFoundNote";
-import { AdminNotes, BookingActions } from "../BookingActions";
+import { AdminNotes, BookingActions, ResendEmailButton } from "../BookingActions";
 import { loadBookingDetail } from "../bookings-data";
 import { STATUS_PILL } from "../pills";
 
@@ -38,6 +39,18 @@ function formatBirth(iso: string) {
   return `${d}/${m}/${y}`;
 }
 
+const MAIL_TONE = {
+  ok: "bg-[#DDF1E5] text-ok",
+  wait: "bg-[#FFF0C2] text-[#5C3E00]",
+  bad: "bg-[#FBE0DC] text-rojo-osc",
+  muted: "bg-white text-gris",
+} as const;
+
+/** Estado del mail de confirmación a la hora de este pedido (la página se arma en cada pedido). */
+function mailView(b: { status: string; contactEmail: string | null; confirmationEmail: EmailRecord }) {
+  return confirmationEmailView({ status: b.status, contactEmail: b.contactEmail, email: b.confirmationEmail }, Date.now());
+}
+
 // Nunca "$0" en pantalla (ESPECIFICACION 9 bis): las tarifas dicen "Gratuita" y el total "Sin cargo".
 const amount = formatPrice;
 
@@ -62,6 +75,7 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
   const todo = bookingTodo(b);
   const paid = b.payments.some((p) => p.status === "approved");
   const phone = b.contactPhone;
+  const mail = mailView(b);
 
   return (
     <>
@@ -129,6 +143,15 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
                 <a href={`mailto:${b.contactEmail}`} className="text-azul underline">
                   {b.contactEmail}
                 </a>
+              </dd>
+            </div>
+          ) : null}
+          {mail ? (
+            <div className={`mt-1 rounded-lg px-3 py-2 ${MAIL_TONE[mail.tone]}`}>
+              <dt className="sr-only">Mail de confirmación</dt>
+              <dd className="grid gap-2">
+                <span>{mail.text}</span>
+                {mail.button ? <ResendEmailButton bookingId={b.id} label={mail.button} /> : null}
               </dd>
             </div>
           ) : null}

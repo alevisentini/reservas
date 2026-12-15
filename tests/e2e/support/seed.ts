@@ -112,6 +112,7 @@ export async function seedBooking(
     birthDates?: string[];
     guardianDni?: string;
     notes?: string[];
+    email?: string;
   } = {},
 ): Promise<{ id: string; token: string }> {
   const db = service();
@@ -123,6 +124,7 @@ export async function seedBooking(
       contact_name: extra.contactName ?? `${E2E_PREFIX}contacto`,
       guardian_dni: extra.guardianDni ?? null,
       contact_phone: "3425000000",
+      contact_email: extra.email ?? null,
       status,
       total_amount: extra.totalAmount ?? 0,
       rejection_reason: extra.rejectionReason ?? null,
