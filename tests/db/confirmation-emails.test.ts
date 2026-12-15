@@ -139,7 +139,7 @@ describe("claim_confirmation_email", () => {
       people: 2,
     });
     expect(Object.keys(data).sort()).toEqual(
-      ["contact_name", "email", "meeting_point", "people", "result", "starts_at", "title", "total_amount"].sort(),
+      ["cancellation_policy", "contact_name", "email", "meeting_point", "people", "result", "starts_at", "title", "total_amount"].sort(),
     );
     expect(JSON.stringify(data)).not.toMatch(/3425000000|Celíaca|4100/);
   });

@@ -33,6 +33,7 @@ test.describe("P2 · detalle", () => {
       includes: "Guía y mate",
       what_to_bring: "Agua y protector solar",
       notes: "Se suspende con lluvia",
+      cancellation_policy: "Hasta 48 horas antes: te devolvemos todo.",
     });
     const first = startsAt(8, "10:00");
     const second = startsAt(15, "18:30");
@@ -68,6 +69,7 @@ test.describe("P2 · detalle", () => {
       ["Qué incluye", "Guía y mate"],
       ["Qué llevar", "Agua y protector solar"],
       ["Para tener en cuenta", "Se suspende con lluvia"],
+      ["Política de cancelación", "Hasta 48 horas antes: te devolvemos todo."],
     ]) {
       await expect(page.getByRole("heading", { name: heading })).toBeVisible();
       await expect(page.getByText(text)).toBeVisible();
@@ -111,6 +113,9 @@ test.describe("P2 · detalle", () => {
       await expect(page.getByRole("heading", { name: heading })).toHaveCount(0);
     }
     await expect(page.getByText("DÓNDE NOS VEMOS")).toHaveCount(0);
+    // La política siempre está: si el admin no la cambió, la de 24 h.
+    await expect(page.getByRole("heading", { name: "Política de cancelación" })).toBeVisible();
+    await expect(page.getByText(/hasta 24 horas antes de la salida/)).toBeVisible();
   });
 
   test("con las reservas cerradas: aviso y sin botón Reservar", async ({ page }) => {

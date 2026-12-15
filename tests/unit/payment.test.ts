@@ -157,6 +157,7 @@ describe("startPayment", () => {
     payment: null,
     payBlock: null,
     rejectionReason: null,
+    cancellationPolicy: "",
     outing: {
       id: "o1",
       startsAt: "2027-03-21T00:00:00.000Z", // sáb 20/3 21:00 en Argentina

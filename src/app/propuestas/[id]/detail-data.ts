@@ -19,6 +19,7 @@ export type ProposalDetail = {
   includes: string;
   whatToBring: string;
   notes: string;
+  cancellationPolicy: string;
   photoUrls: string[];
   dates: OutingDate[];
   bookingsEnabled: boolean;
@@ -37,6 +38,7 @@ type ProposalRow = {
   includes: string;
   what_to_bring: string;
   notes: string;
+  cancellation_policy: string;
   cover_photo_path: string | null;
   proposal_photos: GalleryPhoto[];
 };
@@ -52,7 +54,7 @@ export async function loadProposalDetail(id: string): Promise<DetailResult> {
     supabase
       .from("proposals")
       .select(
-        "title, short_description, long_description, meeting_point, includes, what_to_bring, notes, cover_photo_path, proposal_photos(path, position, created_at)",
+        "title, short_description, long_description, meeting_point, includes, what_to_bring, notes, cancellation_policy, cover_photo_path, proposal_photos(path, position, created_at)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -87,6 +89,7 @@ export async function loadProposalDetail(id: string): Promise<DetailResult> {
       includes: proposal.includes,
       whatToBring: proposal.what_to_bring,
       notes: proposal.notes,
+      cancellationPolicy: proposal.cancellation_policy,
       photoUrls,
       dates: buildOutingDates(outings, (faresRes.data ?? []) as DetailFare[]),
       bookingsEnabled: configRes.data?.bookings_enabled === true,

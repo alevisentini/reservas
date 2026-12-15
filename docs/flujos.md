@@ -85,12 +85,13 @@ Una propuesta es el "formato" de una salida (título, descripciones, punto de en
 
 **Pasos para crear**
 1. Solapa **Propuestas** → **+ Nueva propuesta**.
-2. Completar los campos. Solo **Título** es obligatorio:
+2. Completar los campos. Son obligatorios **Título** y **Política de cancelación**:
    - Título (hasta 120 caracteres).
    - Descripción corta (300; aparece en la tarjeta de la cartelera).
    - Descripción larga (5.000).
    - Punto de encuentro (300).
    - Qué incluye (1.000), Qué llevar (1.000), Observaciones (2.000; por ejemplo, qué pasa si llueve).
+   - Política de cancelación (2.000, varias líneas). Arranca con el texto de siempre: "Si cancelás hasta 24 horas antes de la salida, te devolvemos el 100 %. Después, no hay devolución. Para cancelar, escribile al Chimi por WhatsApp con tu código de reserva." Se cambia por propuesta (por ejemplo, un viaje a Buenos Aires). Cada reserva guarda la que estaba al reservar: si se cambia, las reservas hechas no cambian (`ESPECIFICACION.md`, sección 6 ter). Vacía: "Escribí la política de cancelación."
 3. Tocar **Crear propuesta**: se abre la pantalla de la propuesta (`/admin/propuestas/[id]`).
 
 **Pasos para editar**
@@ -103,9 +104,10 @@ Una propuesta es el "formato" de una salida (título, descripciones, punto de en
 
 **Errores**
 - Título vacío: "Poné un título."
+- Política de cancelación vacía: "Escribí la política de cancelación."
 - Texto más largo que el límite: "Máximo N caracteres."
 
-**Smoke:** crear una propuesta con título y descripción corta, verla en la lista, editar el título y ver "Cambios guardados."
+**Smoke:** crear una propuesta con título y descripción corta (la política arranca con el texto de 24 h), verla en la lista, editar el título y la política, ver "Cambios guardados." y que la política vacía no se guarda.
 
 ### A3. Fotos de una propuesta ✅ · Smoke
 
@@ -340,13 +342,13 @@ Cada tarjeta: foto de portada (sin fotos, la ilustración del puente), óvalo co
 **Tests:** `tests/e2e/publico/p1-cartelera.spec.ts`. La lógica, en `tests/unit/listings.test.ts`.
 
 ### P2. Ver el detalle de una salida ✅ · Smoke
-`/propuestas/[id]`: galería (la portada primero, se desliza), título, bajada, "Dónde nos vemos", descripción, "Qué incluye", "Qué llevar" y "Para tener en cuenta" (los vacíos no se muestran).
+`/propuestas/[id]`: galería (la portada primero, se desliza), título, bajada, "Dónde nos vemos", descripción, "Qué incluye", "Qué llevar" y "Para tener en cuenta" (los vacíos no se muestran), y "Política de cancelación" (siempre está).
 
 "Elegí tu fecha" (o "Fecha y tarifas" si hay una sola): cada próxima fecha publicada o cerrada, en orden, con sus tarifas, precios y lugares. **Reservar este día** solo en las fechas que aceptan reservas, y solo si las reservas están abiertas; si no, "Muy pronto vas a poder reservar tu lugar desde acá."
 
 Sin fechas próximas, inexistente o con un id inválido: "Esta salida ya no está disponible".
 
-**Tests:** `tests/e2e/publico/p2-detalle.spec.ts`. La lógica, en `tests/unit/proposal-detail.test.ts`.
+**Tests:** `tests/e2e/publico/p2-detalle.spec.ts`. La lógica, en `tests/unit/proposal-detail.test.ts`. La política de cancelación, en la base, en `tests/db/cancellation-policy.test.ts`.
 
 ### P3. Reservar con participantes (y menores) ✅ · Smoke
 Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta reservas y las reservas están abiertas en la configuración).
@@ -355,7 +357,7 @@ Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta rese
 2. **Quiénes van:** por persona, nombre y apellido, DNI (se acepta con puntos), fecha de nacimiento (dd/mm/aaaa; con el teclado numérico del celular, las barras se ponen solas) y aclaraciones opcionales. Si alguien es menor **el día de la salida**, aparece la etiqueta "Menor el día de la salida".
 3. **Adulto responsable** (solo con un menor): uno de los participantes mayores u "Otro adulto que no viaja" con su DNI. Si se saca a la persona elegida, la elección se borra.
 4. **Contacto:** nombre y apellido, WhatsApp (se acepta con `+54`, espacios o guiones; se guardan solo los números) y email opcional ("Si querés recibir la confirmación por mail, escribilo acá.", P7).
-5. **Resumen:** total y leyenda: "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). Aviso de privacidad desplegable y casilla de consentimiento obligatoria.
+5. **Resumen:** total y leyenda: "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). La **política de cancelación** de la propuesta, el aviso de privacidad desplegable (finalidad, datos de salud, que se guardan para el registro de las salidas salvo que se pida borrarlos, el mail desde el Gmail del Chimi, los servicios donde quedan guardados, Mercado Pago y cómo pedir ver, corregir o borrar por WhatsApp) y la casilla obligatoria: "Leí cómo se usan los datos y la política de cancelación, y acepto que los datos se usen para esta reserva, incluidas las aclaraciones de salud."
 6. **Enviar reserva:** se crea pendiente y se pasa a `/reserva/[id]`. El código secreto de la reserva queda en una cookie privada de esa página, nunca en la URL.
 
 Errores (debajo de cada campo; el foco va al primero y el error se va al corregir el campo):
@@ -371,9 +373,9 @@ Al volver atrás desde la reserva recibida no aparece el formulario lleno: "Ya e
 
 Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscripción cerrada, o salida en borrador, cancelada, que ya empezó o inexistente ("Esta salida ya no está disponible").
 
-**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está y el total. Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Pago en revisión", "Pago rechazado", "Pago recibido" (pagada pero sin confirmar: la revisa el Chimi), "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. El pago se explica en P4. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días) o el que abrió el link del mail de confirmación (P7); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
+**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está, el total y la política de cancelación que aceptó (la copia de la reserva, aunque después cambie la de la propuesta; las reservas anteriores a la política no la muestran). Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Pago en revisión", "Pago rechazado", "Pago recibido" (pagada pero sin confirmar: la revisa el Chimi), "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa. El pago se explica en P4. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días) o el que abrió el link del mail de confirmación (P7); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
 
-**Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
+**Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, la política aceptada aunque cambie, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 
 ### P4. Pagar con Mercado Pago ✅ · Smoke
 En la página de la reserva (`/reserva/[id]`), debajo del estado: **Pagar $X con Mercado Pago**.
@@ -409,7 +411,7 @@ Cuando una reserva queda **confirmada** y quien reservó dejó su email, le lleg
 
 1. **Cuándo se manda:** al confirmarse por el pago (aviso de Mercado Pago o vuelta a `/reserva/[id]/volver`, P4) o cuando el admin la aprueba (A9). La base lo "toma" una sola vez (`claim_confirmation_email`): si el aviso y la vuelta llegan juntos, sale uno. Si el mail falla, la reserva queda confirmada igual y la ficha del admin lo muestra.
 2. **Asunto:** "Reserva confirmada: Una noche en el cementerio, sáb 20/3 · 21:00".
-3. **Contenido:** salida, fecha y hora (de Argentina), punto de encuentro, personas, total, código de reserva, el botón **Ver mi reserva** y el link al WhatsApp del Chimi (si está cargado en Ajustes). Sin DNI, teléfonos, fechas de nacimiento ni aclaraciones. Los textos van escapados en el HTML.
+3. **Contenido:** salida, fecha y hora (de Argentina), punto de encuentro, personas, total, código de reserva, el botón **Ver mi reserva**, la política de cancelación de la reserva y el link al WhatsApp del Chimi (si está cargado en Ajustes). Sin DNI, teléfonos, fechas de nacimiento ni aclaraciones. Los textos van escapados en el HTML.
 4. **Ver mi reserva:** `/reserva/[id]/abrir?codigo=…` con un código secreto propio del mail (la base guarda solo su hash). Si el código es de esa reserva, deja la cookie de la reserva y redirige a `/reserva/[id]`, sin el código en la dirección: anda en cualquier navegador. Si ese navegador ya tenía la cookie, no la pisa. Con un código que no anda: "No encontramos esta reserva". Si el admin reenvía el mail, el link del mail anterior deja de andar.
 5. **Formulario (P3):** debajo del email, "Si querés recibir la confirmación por mail, escribilo acá." El email sigue opcional.
 6. **Desde dónde:** en producción, la cuenta de Gmail del Chimi por SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`; ver `.env.example`). En la PC, Mailpit de Supabase local (`http://127.0.0.1:54324`): los mails no salen a nadie. Sin configuración, no se manda y Ajustes lo avisa (A11).

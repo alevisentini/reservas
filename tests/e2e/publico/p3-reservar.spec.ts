@@ -545,5 +545,19 @@ test.describe("P3 · entrada y salida del formulario", () => {
     await expect(notice).toBeHidden();
     await page.getByText("Cómo usamos tus datos").click();
     await expect(notice).toBeVisible();
+    // Retención, mail y servicios externos (decisiones del 15/12/2026).
+    await expect(page.getByText(/salvo que nos pidas borrarlos/)).toBeVisible();
+    await expect(page.getByText(/desde la cuenta de Gmail del Chimi/)).toBeVisible();
+    await expect(page.getByText(/la base de datos y el alojamiento de la página/)).toBeVisible();
+  });
+
+  test("muestra la política de cancelación de la propuesta antes de aceptar", async ({ page }) => {
+    const o = await outing();
+    await openForm(page, o.outingId);
+    const policy = page.getByRole("region", { name: "Política de cancelación" });
+    await expect(policy).toContainText("24 horas antes de la salida");
+    await expect(
+      page.getByRole("checkbox", { name: /Leí cómo se usan los datos y la política de cancelación/ }),
+    ).toBeVisible();
   });
 });

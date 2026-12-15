@@ -68,6 +68,8 @@ export type ConfirmationData = {
   startsAt: string;
   title: string;
   meetingPoint: string;
+  /** Política de cancelación de la reserva ("" si es anterior a la política). */
+  cancellationPolicy: string;
   people: number;
 };
 
@@ -106,6 +108,7 @@ export function parseClaim(raw: unknown): ClaimResult {
       startsAt: r.starts_at,
       title: r.title,
       meetingPoint: typeof r.meeting_point === "string" ? r.meeting_point : "",
+      cancellationPolicy: typeof r.cancellation_policy === "string" ? r.cancellation_policy : "",
       people,
     },
   };
@@ -197,6 +200,8 @@ export function buildConfirmationEmail(opts: {
     `¡Hola Chimi! Te escribo por mi reserva para ${oneLine(data.title)}, ${date}. Código de reserva: ${code}.`,
   );
 
+  const policy = data.cancellationPolicy.replace(/\r\n?/g, "\n").trim();
+
   const subject = oneLine(`Reserva confirmada: ${data.title}, ${date}`);
 
   const rows: [string, string][] = [
@@ -218,6 +223,7 @@ export function buildConfirmationEmail(opts: {
     "",
     `Ver tu reserva: ${link}`,
     "",
+    ...(policy ? ["Política de cancelación:", policy, ""] : []),
     wa ? `¿Dudas? Escribile al Chimi por WhatsApp: ${wa}` : "¿Dudas? Escribile al Chimi por WhatsApp.",
     "",
     "El Chimi Santafesino · CHIMITUR",
@@ -245,7 +251,13 @@ ${rows
 <p style="margin:24px 0">
 <a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 20px;background:#C8281C;color:#FCEFDD;text-decoration:none;font-weight:700;border-radius:10px;border:2px solid #1A1F7A">Ver mi reserva</a>
 </p>
-<p style="margin:0 0 8px;font-size:15px;color:#1B1A33">${
+${
+    policy
+      ? `<h2 style="margin:0 0 4px;font-size:16px;color:#1A1F7A">Política de cancelación</h2>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.4">${escapeHtml(policy).replace(/\n/g, "<br>")}</p>
+`
+      : ""
+  }<p style="margin:0 0 8px;font-size:15px;color:#1B1A33">${
     wa
       ? `¿Dudas? <a href="${escapeHtml(wa)}" style="color:#1A1F7A">Escribile al Chimi por WhatsApp</a>.`
       : "¿Dudas? Escribile al Chimi por WhatsApp."

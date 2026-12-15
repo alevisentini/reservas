@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DEFAULT_CANCELLATION_POLICY } from "../../src/lib/proposals";
 import { anonClient, serviceClient } from "./helpers";
 
 // Fase 3: booking_summary, la página "reserva recibida" de quien reservó.
@@ -91,6 +92,7 @@ describe("booking_summary", () => {
       payment: null,
       pay_block: expect.toBeOneOf([null, "closed"]), // según el interruptor de reservas
       rejection_reason: null,
+      cancellation_policy: DEFAULT_CANCELLATION_POLICY,
       outing: {
         id: outingId,
         starts_at: expect.any(String),

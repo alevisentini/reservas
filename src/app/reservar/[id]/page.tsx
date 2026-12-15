@@ -93,6 +93,7 @@ async function Booking({ params }: { params: PageProps<"/reservar/[id]">["params
         fares={o.fares}
         outingDate={o.outingDate}
         maxParticipants={o.maxParticipants}
+        cancellationPolicy={o.cancellationPolicy}
       />
     </>
   );
