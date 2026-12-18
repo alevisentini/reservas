@@ -20,6 +20,7 @@ export type ProposalTexts = Partial<{
   what_to_bring: string;
   notes: string;
   cancellation_policy: string;
+  manual_free_approval: boolean;
 }>;
 
 export async function seedProposal(title: string, texts: ProposalTexts = {}): Promise<string> {

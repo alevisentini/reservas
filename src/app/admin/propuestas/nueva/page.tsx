@@ -38,5 +38,5 @@ export default function NewProposalPage() {
 
 async function AdminOnlyForm() {
   await requireAdmin();
-  return <ProposalForm id={null} initial={EMPTY} />;
+  return <ProposalForm id={null} initial={EMPTY} initialManualFreeApproval={false} />;
 }

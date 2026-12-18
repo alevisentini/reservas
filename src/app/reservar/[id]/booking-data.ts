@@ -12,6 +12,8 @@ export type BookableOuting = {
   proposalId: string;
   title: string;
   cancellationPolicy: string;
+  /** Las reservas sin cargo esperan la aprobación del admin (si no, se confirman solas). */
+  manualFreeApproval: boolean;
   startsAt: string;
   /** Fecha de la salida en Argentina (AAAA-MM-DD): la edad de los menores se calcula a ese día. */
   outingDate: string;
@@ -32,7 +34,7 @@ type OutingRow = {
   id: string;
   proposal_id: string;
   starts_at: string;
-  proposal: { title: string; cancellation_policy: string } | null;
+  proposal: { title: string; cancellation_policy: string; manual_free_approval: boolean } | null;
   fares: { id: string; name: string; price: number; position: number }[];
 };
 
@@ -45,7 +47,7 @@ export async function loadBookableOuting(outingId: string): Promise<BookingPageR
   const [outingRes, configRes] = await Promise.all([
     supabase
       .from("outings")
-      .select("id, proposal_id, starts_at, proposal:proposals(title, cancellation_policy), fares(id, name, price, position)")
+      .select("id, proposal_id, starts_at, proposal:proposals(title, cancellation_policy, manual_free_approval), fares(id, name, price, position)")
       .eq("id", outingId)
       .maybeSingle(),
     supabase.from("app_config").select("bookings_enabled").eq("id", 1).maybeSingle(),
@@ -80,6 +82,7 @@ export async function loadBookableOuting(outingId: string): Promise<BookingPageR
       proposalId: row.proposal_id,
       title,
       cancellationPolicy: row.proposal?.cancellation_policy ?? "",
+      manualFreeApproval: row.proposal?.manual_free_approval === true,
       startsAt: row.starts_at,
       outingDate: toArgentinaFields(row.starts_at).date,
       today: argentinaNow().today,

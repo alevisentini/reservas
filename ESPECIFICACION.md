@@ -14,13 +14,13 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
   - Eventos de única vez: una propuesta con una sola salida.
   - Eventos recurrentes: una propuesta con varias salidas. El admin puede **duplicar una salida a otra fecha** o generar varias de una vez (ej. "todos los sábados del mes").
 - **Tarifa:** cada salida tiene una o más tarifas (ej. Adulto $7.000, Menor $4.500, Con degustación $9.000). Se pagan por participante.
-  - **Salidas gratuitas:** una salida puede tener tarifa $0. No hay pago, pero la reserva queda pendiente y el admin igual aprueba cada inscripción (aplica la misma regla de cupo).
+  - **Salidas gratuitas:** una salida puede tener tarifa $0. No hay pago. Desde el 18/12 la reserva se confirma sola al enviarla, si hay lugar (misma regla de cupo); la propuesta puede pedir que el admin las apruebe a mano (sección 6 quinquies).
 - **Reserva:** un pedido de lugares de una persona de contacto para una salida.
 - **Participante:** cada persona que asiste, dentro de una reserva.
 
 ## 3. Datos
 
-**Propuesta:** título, descripción corta y larga, fotos (una de portada y galería), punto de encuentro, qué incluye, observaciones, política de cancelación.
+**Propuesta:** título, descripción corta y larga, fotos (una de portada y galería), punto de encuentro, qué incluye, observaciones, política de cancelación, si las reservas sin cargo se aprueban a mano (sección 6 quinquies).
 
 **Salida:** propuesta, fecha y hora, cupo total, estado (borrador, publicada, cerrada, cancelada), tarifas, motivo de la cancelación (opcional, solo si está cancelada).
 
@@ -32,8 +32,8 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
 
 ## 4. Estados de la reserva
 
-1. **Pendiente:** la persona completó el formulario y todavía no tiene un pago aprobado (no pagó, el pago fue rechazado o está en proceso). Las de total $0 quedan pendientes hasta que el admin las apruebe. Una pendiente con pago aprobado y sin lugar es **"Pagada sin lugar"** (sección 6).
-2. **Confirmada:** Mercado Pago aprobó el pago y había lugar (automático), o el admin la aprobó. **Recién acá se ocupan los lugares.**
+1. **Pendiente:** la persona completó el formulario y todavía no tiene un pago aprobado (no pagó, el pago fue rechazado o está en proceso). Las de total $0 se confirman solas al enviarlas; quedan pendientes, hasta que el admin las apruebe, solo si la propuesta pide aprobarlas a mano (sección 6 quinquies). Una pendiente con pago aprobado y sin lugar es **"Pagada sin lugar"** (sección 6).
+2. **Confirmada:** Mercado Pago aprobó el pago y había lugar (automático), la reserva era sin cargo y había lugar al enviarla (automático), o el admin la aprobó. **Recién acá se ocupan los lugares.**
 3. **Rechazada:** el admin la rechaza y escribe el motivo.
 4. **Cancelada:** cancelada manualmente por el admin (las devoluciones se gestionan fuera de la app, desde Mercado Pago).
 
@@ -65,7 +65,7 @@ Según lo definido: **el lugar queda reservado cuando se confirma el pago**, no 
 **Admin (con login)**
 1. Lista de salidas: crear, editar, duplicar, cerrar, cancelar.
 2. Editor de propuesta y salida (con fotos y tarifas).
-3. Bandeja de reservas: primero las pagadas sin lugar, después las de total $0 por aprobar y las pendientes de pago; datos del pago junto a los de la reserva, botones Aprobar / Rechazar / Cancelar.
+3. Bandeja de reservas: primero las pagadas sin lugar, después las de total $0 por aprobar (de propuestas que las aprueban a mano, o anteriores al 18/12) y las pendientes de pago; datos del pago junto a los de la reserva, botones Aprobar / Rechazar / Cancelar.
 4. Detalle de una salida: lista de participantes confirmados con DNI y aclaraciones, exportable (CSV o impresión) para el día de la salida.
 
 ## 6. Pago con Mercado Pago
@@ -82,7 +82,7 @@ Decidido al arrancar la fase 4 (reemplaza la transferencia con comprobante y la 
 - **Link de pago:** vence a los 30 minutos. Si vence, la persona genera otro desde su reserva, y se revisa de nuevo que se pueda pagar.
 - **Cuándo se puede pagar:** la reserva está pendiente, con total mayor a $0, sin un pago aprobado ni en revisión, con las reservas abiertas, la salida publicada o cerrada y sin empezar, y con lugar para todos sus participantes (por confirmadas). Si no, la página explica por qué y no muestra el botón.
 - **Pago rechazado o en proceso:** la reserva sigue pendiente. Si fue rechazado, la persona puede volver a intentar; si está en revisión, no puede pagar de nuevo hasta que se resuelva.
-- **Total $0:** no pasa por Mercado Pago; queda pendiente y el admin la aprueba.
+- **Total $0:** no pasa por Mercado Pago; se confirma sola al reservar, salvo que la propuesta pida aprobarlas a mano (sección 6 quinquies).
 - **Devoluciones:** fuera de la app, desde Mercado Pago. Al cancelar una reserva pagada, el admin devuelve el dinero allá.
 - **Credenciales:** las de la cuenta de Mercado Pago del Chimi, solo en variables de entorno del servidor.
 
@@ -90,7 +90,7 @@ Decidido al arrancar la fase 4 (reemplaza la transferencia con comprobante y la 
 
 Decidido el 15/12, después de la fase 5.
 
-- **Cuándo:** un solo mail, cuando la reserva queda confirmada (pago aprobado o aprobación del admin). No hay mails al reservar, al rechazar ni al cancelar una reserva suelta. Si se cancela la salida, va el aviso de la sección 6 quater.
+- **Cuándo:** un solo mail, cuando la reserva queda confirmada (pago aprobado, aprobación del admin o, si es sin cargo, al reservar). No hay mails al reservar, al rechazar ni al cancelar una reserva suelta. Si se cancela la salida, va el aviso de la sección 6 quater.
 - **A quién:** a quien reservó. Desde el 18/12 el email es **obligatorio** en el formulario (se valida en el servidor y en la base); el formulario avisa: "Te mandamos la confirmación de la reserva y, si se cancela la salida, el aviso." Las reservas anteriores sin email no reciben mails.
 - **Qué lleva:** salida, fecha y hora de Argentina, punto de encuentro, cantidad de personas, total, código de reserva, el botón "Ver mi reserva" y el WhatsApp del Chimi. Nunca DNI, teléfonos, fechas de nacimiento ni aclaraciones.
 - **"Ver mi reserva":** abre la reserva desde cualquier navegador, con un código secreto propio del mail (la base guarda solo su hash). Si el admin reenvía el mail, el link del mail anterior deja de andar.
@@ -118,6 +118,18 @@ Decidido el 18/12.
 - **Cómo se ve en el panel:** al cancelar, el panel dice a cuántas reservas se les va a avisar y, después, cuántos mails salieron. La ficha de cada reserva muestra si el aviso salió, con un botón para reenviarlo.
 - **Las reservas no se cancelan solas:** el admin las sigue cancelando y devolviendo el dinero desde Mercado Pago, como antes (sección 9 bis).
 - **Gmail:** el aviso sale de la misma cuenta que la confirmación, que tiene un límite de mails por día. Para el tamaño de las salidas del Chimi no es un problema.
+
+## 6 quinquies. Reservas sin cargo
+
+Decidido el 18/12 (antes el admin aprobaba cada una a mano).
+
+- **Se confirman solas:** una reserva de total $0 queda confirmada al enviarla, con el mismo control de cupo atómico que la aprobación del admin (sección 5). Dos reservas a la vez por los últimos lugares se resuelven de a una: nunca se supera el cupo.
+- **Sin lugar:** si no alcanza el lugar para todos, la reserva no se crea y el formulario lo dice. No queda pendiente.
+- **Qué ve la persona:** el formulario avisa "Esta reserva no se paga. Tu lugar queda confirmado al enviarla."; después, su reserva aparece confirmada y le llega el mail de confirmación (sección 6 bis).
+- **Aprobación manual (opcional):** cada propuesta tiene la casilla "Aprobar las reservas sin cargo a mano", desmarcada de entrada. Si se marca (por ejemplo, para un cupo muy chico o una invitación especial), las reservas sin cargo quedan pendientes y el admin las aprueba como antes; el formulario dice "…cuando el Chimi apruebe tu inscripción."
+- **En el panel:** la ficha de la reserva dice "Confirmada … al reservar (sin cargo)". No tiene quién la aprobó, porque no la aprobó nadie.
+- **Las pendientes anteriores:** las reservas sin cargo que ya estaban pendientes no cambian; el admin las resuelve a mano.
+- **DNI repetido:** un mismo DNI no puede estar en dos reservas activas (pendientes o confirmadas) de la misma salida, sean pagas o sin cargo: "El DNI X ya tiene una reserva para esta salida." Si la otra reserva fue rechazada o cancelada, se puede volver a reservar.
 
 ## 7. Privacidad y datos personales
 
@@ -148,7 +160,7 @@ Devoluciones desde la app, cuentas de usuario, lista de espera, avisos automáti
 - **Cancelada es final:** una salida cancelada no se reactiva. Para reprogramarla, se duplica.
 - **Salidas pasadas:** no se pueden publicar ni reabrir; solo cancelar.
 - **Publicar exige tarifas:** una salida sin tarifas no se puede publicar.
-- **Tarifas mixtas (pago o no):** se decide por el total de la reserva. Total $0: sin pago ni comprobante, queda pendiente y el admin la aprueba (como una salida gratuita). Total mayor a $0: pago con Mercado Pago (sección 6; antes era transferencia y comprobante).
+- **Tarifas mixtas (pago o no):** se decide por el total de la reserva. Total $0: sin pago ni comprobante; desde el 18/12 se confirma sola al reservar si hay lugar, salvo que la propuesta pida aprobarlas a mano (sección 6 quinquies). Total mayor a $0: pago con Mercado Pago (sección 6; antes era transferencia y comprobante).
 - **Precio $0 en pantalla:** nunca se muestra "$0"; se muestra la leyenda "Gratuita".
 - **Cambiar la fecha con reservas confirmadas:** se permite (por ejemplo, postergar por lluvia). Se avisa al admin que tiene que avisarles, y el cambio queda registrado con quién y cuándo.
 - **Salidas canceladas o pasadas:** no se editan (fecha, cupo ni tarifas). Para reprogramar o repetir, se duplican.
@@ -164,7 +176,7 @@ Devoluciones desde la app, cuentas de usuario, lista de espera, avisos automáti
 - **Hasta cuándo se reserva:** hasta la hora de inicio de la salida.
 - **Tamaño de una reserva:** de 1 a 20 participantes, y nunca más que los lugares libres de esa salida al momento de reservar. Como las pendientes no retienen lugar, eso no garantiza el cupo: lo garantiza la aprobación (sección 5).
 - **Menores:** la edad se calcula **al día de la salida**. Es menor quien no cumplió 18 años ese día. Si hay al menos un menor, la reserva exige un adulto responsable: se elige uno de los participantes que sea mayor ese día, o se carga un DNI aparte. Se valida en el servidor y en la base.
-- **DNI:** obligatorio para todos los participantes, también para los menores. Solo números, 7 u 8 dígitos (se aceptan puntos al escribirlo).
+- **DNI:** obligatorio para todos los participantes, también para los menores. Solo números, 7 u 8 dígitos (se aceptan puntos al escribirlo). Desde el 18/12, un DNI no puede estar en dos reservas activas de la misma salida (sección 6 quinquies).
 - **Teléfono:** se acepta con espacios, guiones, paréntesis o `+54`; se guardan solo los números (8 a 15).
 - **Total de la reserva:** lo calcula la base con los precios vigentes de las tarifas; nunca se toma del navegador.
 - **Lanzamiento por etapas:** la fase 3 se publica sin esperar a la fase 4. Mientras no exista el pago, las reservas quedan **cerradas en la base** (interruptor en la configuración) y el botón "Reservar" no se muestra. Se abren cuando esté la fase 4.

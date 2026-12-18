@@ -54,10 +54,13 @@ export const acceptPrivacy = (page: Page) =>
 
 export const submit = (page: Page) => page.getByRole("button", { name: "Enviar reserva" }).click();
 
-/** Después de enviar bien: la página de la reserva recibida. Devuelve su id. */
-export async function expectBookingCreated(page: Page): Promise<string> {
+/**
+ * Después de enviar bien: la página de la reserva recibida. Devuelve su id. Una reserva sin
+ * cargo que se confirmó sola ya muestra "Tu reserva" (como cualquier confirmada).
+ */
+export async function expectBookingCreated(page: Page, heading = "Recibimos tu reserva"): Promise<string> {
   await expect(page).toHaveURL(/\/reserva\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Recibimos tu reserva" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: heading, exact: true })).toBeVisible();
   return page.url().split("/").pop()!;
 }
 

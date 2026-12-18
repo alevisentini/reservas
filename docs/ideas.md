@@ -13,6 +13,7 @@ Actualizado al 18/12/2026.
 | Política de cancelación por propuesta, con copia en cada reserva (de siempre: 24 horas, 100 % antes y nada después) | 15/12 |
 | Aviso de privacidad revisado: se guarda todo para el registro de las salidas; los pedidos de borrado, por WhatsApp | 15/12 |
 | Aviso por mail a quienes reservaron cuando se cancela una salida, con motivo opcional (P8); el email pasa a ser obligatorio al reservar | 18/12 |
+| Las reservas sin cargo se confirman solas al enviarlas, si hay lugar (con opción de aprobarlas a mano por propuesta); un DNI no puede estar en dos reservas activas de la misma salida (P5) | 18/12 |
 
 ## Pendiente de decisión del Chimi
 
