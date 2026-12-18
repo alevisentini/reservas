@@ -2,7 +2,7 @@
 
 Funcionalidades posibles para después del MVP, ordenadas por cuánto le sirven al Chimi frente a lo que cuestan. Nada de esto está decidido: cada idea se charla y se especifica en `ESPECIFICACION.md` antes de programarla.
 
-Actualizado al 15/12/2026.
+Actualizado al 18/12/2026.
 
 ## Ya hecho después del MVP
 
@@ -12,6 +12,7 @@ Actualizado al 15/12/2026.
 | Mail de confirmación de la reserva, con link para verla desde cualquier dispositivo (P7) | 15/12 |
 | Política de cancelación por propuesta, con copia en cada reserva (de siempre: 24 horas, 100 % antes y nada después) | 15/12 |
 | Aviso de privacidad revisado: se guarda todo para el registro de las salidas; los pedidos de borrado, por WhatsApp | 15/12 |
+| Aviso por mail a quienes reservaron cuando se cancela una salida, con motivo opcional (P8); el email pasa a ser obligatorio al reservar | 18/12 |
 
 ## Pendiente de decisión del Chimi
 

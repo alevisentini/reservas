@@ -107,6 +107,8 @@ export type BookingDetail = InboxBooking & {
   }[];
   /** Mail de confirmación: null si todavía no se intentó mandar. */
   confirmationEmail: { status: "sending" | "sent" | "failed"; sentAt: string | null; updatedAt: string } | null;
+  /** Aviso de cancelación de la salida: null si todavía no se intentó mandar. */
+  cancellationEmail: { status: "sending" | "sent" | "failed"; sentAt: string | null; updatedAt: string } | null;
 };
 
 type DetailRow = Omit<InboxRow, "participants" | "payments"> & {
@@ -138,6 +140,7 @@ type DetailRow = Omit<InboxRow, "participants" | "payments"> & {
   }[];
   // Uno a uno (la clave es booking_id): PostgREST lo devuelve como objeto o null.
   confirmation_email: { status: "sending" | "sent" | "failed"; sent_at: string | null; updated_at: string } | null;
+  cancellation_email: { status: "sending" | "sent" | "failed"; sent_at: string | null; updated_at: string } | null;
 };
 
 /** Ficha completa de una reserva, con datos sensibles (solo admin). "missing" si no existe, null si falla. */
@@ -153,7 +156,8 @@ export async function loadBookingDetail(
         "outing:outings(id, starts_at, status, proposal:proposals(title)), " +
         "participants(id, full_name, dni, birth_date, notes, position, fare:fares(name, price)), " +
         "payments(mp_payment_id, status, status_detail, amount, currency, payment_method, approved_at, created_at), " +
-        "confirmation_email:confirmation_emails(status, sent_at, updated_at)",
+        "confirmation_email:confirmation_emails(status, sent_at, updated_at), " +
+        "cancellation_email:cancellation_emails(status, sent_at, updated_at)",
     )
     .eq("id", id)
     .maybeSingle<DetailRow>();
@@ -212,6 +216,13 @@ export async function loadBookingDetail(
           status: data.confirmation_email.status,
           sentAt: data.confirmation_email.sent_at,
           updatedAt: data.confirmation_email.updated_at,
+        }
+      : null,
+    cancellationEmail: data.cancellation_email
+      ? {
+          status: data.cancellation_email.status,
+          sentAt: data.cancellation_email.sent_at,
+          updatedAt: data.cancellation_email.updated_at,
         }
       : null,
   };

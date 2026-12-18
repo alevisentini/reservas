@@ -39,7 +39,8 @@ export async function fillContact(
   const section = contactSection(page);
   await section.getByLabel("Nombre y apellido").fill(c.name);
   await section.getByLabel("WhatsApp").fill(c.phone ?? "342 512-3456");
-  if (c.email !== undefined) await section.getByLabel("Email (opcional)").fill(c.email);
+  // Obligatorio: por defecto, una dirección de prueba (en la PC los mails van a Mailpit).
+  await section.getByLabel("Email").fill(c.email ?? "e2e-reserva@example.test");
 }
 
 export const plus = (page: Page, fare: string) =>

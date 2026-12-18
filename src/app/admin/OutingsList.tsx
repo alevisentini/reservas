@@ -121,6 +121,8 @@ function OutingItem({ outing: o }: { outing: AdminOuting }) {
           actions={statusActions(o.status, o.isPast, o.fareCount > 0)}
           label={`${o.title} (${date})`}
           confirmed={o.confirmed}
+          notify={o.notify}
+          started={o.isPast}
         />
       </div>
     </li>

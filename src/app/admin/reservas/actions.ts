@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { NOTES_MAX } from "@/lib/admin-bookings";
 import { requireAdmin } from "@/lib/auth";
+import { sendCancellationEmail } from "@/lib/cancellation-email-server";
 import { sendConfirmationEmail, type EmailOutcome } from "@/lib/confirmation-email-server";
 
 export type BookingActionState = { error: string | null; done: string | null };
@@ -73,6 +74,35 @@ export async function resendConfirmationEmail(
     default:
       refresh();
       return { error: "No pudimos mandar el mail. Probá de nuevo en un rato.", done: null };
+  }
+}
+
+/** Manda otra vez el aviso de cancelación de la salida (o por primera vez, si había fallado). */
+export async function resendCancellationEmail(
+  _prev: BookingActionState,
+  formData: FormData,
+): Promise<BookingActionState> {
+  const { supabase } = await requireAdmin();
+  const id = bookingId(formData);
+  if (!id) return INVALID;
+  const mail = await sendCancellationEmail(supabase, id, { resend: true });
+  switch (mail) {
+    case "sent":
+      refresh();
+      return { error: null, done: "Aviso de la cancelación enviado." };
+    case "no_email":
+      return { error: "Esta reserva no tiene email.", done: null };
+    case "outing_not_cancelled":
+      return { error: "La salida no está cancelada.", done: null };
+    case "not_active":
+      return { error: "La reserva ya estaba rechazada o cancelada antes que la salida: no lleva aviso.", done: null };
+    case "in_progress":
+      return { error: "El aviso se está mandando ahora. Esperá un minuto y recargá la página.", done: null };
+    case "not_configured":
+      return { error: "Falta configurar el mail: mirá el aviso en Ajustes.", done: null };
+    default:
+      refresh();
+      return { error: "No pudimos mandar el aviso. Probá de nuevo en un rato.", done: null };
   }
 }
 

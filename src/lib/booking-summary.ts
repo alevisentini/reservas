@@ -29,6 +29,8 @@ export type BookingSummary = {
     id: string;
     startsAt: string;
     cancelled: boolean;
+    /** Motivo que escribió el admin al cancelar la salida ("" si no escribió o no está cancelada). */
+    cancellationReason: string;
     proposalId: string;
     title: string;
     meetingPoint: string;
@@ -75,6 +77,7 @@ export function parseBookingSummary(raw: unknown): BookingSummary | null {
       id: str(o.id),
       startsAt: str(o.starts_at),
       cancelled: o.status === "cancelled",
+      cancellationReason: o.status === "cancelled" ? str(o.cancellation_reason).trim() : "",
       proposalId: str(o.proposal_id),
       title: str(o.title),
       meetingPoint: str(o.meeting_point),

@@ -7,6 +7,7 @@ import {
   approveBooking,
   cancelBooking,
   rejectBooking,
+  resendCancellationEmail,
   resendConfirmationEmail,
   saveAdminNotes,
   type BookingActionState,
@@ -132,9 +133,20 @@ export function BookingActions({
   );
 }
 
-/** "Reenviar" (o "Enviar", si nunca salió) el mail de confirmación. */
-export function ResendEmailButton({ bookingId, label }: { bookingId: string; label: string }) {
-  const [state, action, sending] = useActionState(resendConfirmationEmail, initial);
+/** "Reenviar" (o "Enviar", si nunca salió) el mail de confirmación o el aviso de cancelación. */
+export function ResendEmailButton({
+  bookingId,
+  label,
+  kind = "confirmation",
+}: {
+  bookingId: string;
+  label: string;
+  kind?: "confirmation" | "cancellation";
+}) {
+  const [state, action, sending] = useActionState(
+    kind === "cancellation" ? resendCancellationEmail : resendConfirmationEmail,
+    initial,
+  );
   return (
     <div className="grid gap-2">
       <form action={action}>

@@ -42,7 +42,7 @@ export type BookingContext = {
 export type BookingData = {
   contactName: string;
   contactPhone: string;
-  contactEmail: string | null;
+  contactEmail: string;
   participants: { full_name: string; dni: string; fare_id: string; birth_date: string; notes: string }[];
   guardianDni: string | null;
 };
@@ -160,8 +160,10 @@ export function parseBooking(
     errors.contactPhone = "Escribí un teléfono con código de área, por ejemplo 342 512-3456.";
   }
 
+  // Obligatorio (desde el 18/12): por ahí van la confirmación y el aviso si se cancela la salida.
   const email = normalizeEmail(draft.contactEmail);
-  if (email === "invalid") errors.contactEmail = "Revisá el email (o dejalo vacío).";
+  if (email === null) errors.contactEmail = "Escribí tu email: por ahí te mandamos la confirmación.";
+  else if (email === "invalid") errors.contactEmail = "Revisá el email.";
 
   const count = draft.participants.length;
   if (count === 0) errors.participants = "Sumá al menos una persona.";
@@ -232,7 +234,7 @@ export function parseBooking(
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,
-    data: { contactName, contactPhone: contactPhone!, contactEmail: email as string | null, participants, guardianDni },
+    data: { contactName, contactPhone: contactPhone!, contactEmail: email as string, participants, guardianDni },
   };
 }
 

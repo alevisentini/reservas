@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { HydrationMark } from "@/components/HydrationMark";
 import { BOOKING_STATUS_LABEL, PAYMENT_STATUS_LABEL, bookingTodo } from "@/lib/admin-bookings";
 import { requireAdmin } from "@/lib/auth";
+import { cancellationEmailView } from "@/lib/cancellation-email";
 import { confirmationEmailView, type EmailRecord } from "@/lib/confirmation-email";
 import { isMinorOn } from "@/lib/booking-form";
 import { formatOutingDate, formatPrice } from "@/lib/format";
@@ -51,6 +52,25 @@ function mailView(b: { status: string; contactEmail: string | null; confirmation
   return confirmationEmailView({ status: b.status, contactEmail: b.contactEmail, email: b.confirmationEmail }, Date.now());
 }
 
+/** Estado del aviso de cancelación de la salida (solo si la salida está cancelada). */
+function noticeView(b: {
+  status: string;
+  contactEmail: string | null;
+  outing: { status: string; startsAt: string };
+  cancellationEmail: EmailRecord;
+}) {
+  return cancellationEmailView(
+    {
+      status: b.status,
+      contactEmail: b.contactEmail,
+      outingCancelled: b.outing.status === "cancelled",
+      outingStartsAt: b.outing.startsAt,
+      email: b.cancellationEmail,
+    },
+    Date.now(),
+  );
+}
+
 // Nunca "$0" en pantalla (ESPECIFICACION 9 bis): las tarifas dicen "Gratuita" y el total "Sin cargo".
 const amount = formatPrice;
 
@@ -76,6 +96,7 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
   const paid = b.payments.some((p) => p.status === "approved");
   const phone = b.contactPhone;
   const mail = mailView(b);
+  const notice = noticeView(b);
 
   return (
     <>
@@ -152,6 +173,17 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
               <dd className="grid gap-2">
                 <span>{mail.text}</span>
                 {mail.button ? <ResendEmailButton bookingId={b.id} label={mail.button} /> : null}
+              </dd>
+            </div>
+          ) : null}
+          {notice ? (
+            <div className={`mt-1 rounded-lg px-3 py-2 ${MAIL_TONE[notice.tone]}`}>
+              <dt className="sr-only">Aviso de cancelación de la salida</dt>
+              <dd className="grid gap-2">
+                <span>{notice.text}</span>
+                {notice.button ? (
+                  <ResendEmailButton bookingId={b.id} label={notice.button} kind="cancellation" />
+                ) : null}
               </dd>
             </div>
           ) : null}

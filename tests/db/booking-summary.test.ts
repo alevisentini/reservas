@@ -97,6 +97,7 @@ describe("booking_summary", () => {
         id: outingId,
         starts_at: expect.any(String),
         status: "published",
+        cancellation_reason: null,
         proposal_id: proposalId,
         title: "Resumen de reserva",
         meeting_point: "Puente Colgante",
@@ -174,7 +175,7 @@ describe("booking_summary", () => {
         p_outing_id: outingId,
         p_contact_name: "Juan Gómez",
         p_contact_phone: "3425000000",
-        p_contact_email: null,
+        p_contact_email: "juan@example.com",
         p_participants: [
           { full_name: "Juan Gómez", dni: String(dniSeq++), fare_id: adultFare, birth_date: "1980-01-01" },
         ],

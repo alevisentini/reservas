@@ -37,6 +37,7 @@ describe("parseBookingSummary", () => {
         id: "o1",
         startsAt: "2027-07-20T13:00:00+00:00",
         cancelled: false,
+        cancellationReason: "",
         proposalId: "p1",
         title: "Paseo",
         meetingPoint: "Puente",
@@ -64,6 +65,18 @@ describe("parseBookingSummary", () => {
     expect(parseBookingSummary({ ...raw, outing: { ...raw.outing, status: "cancelled" } })?.outing.cancelled).toBe(
       true,
     );
+  });
+
+  it("lee el motivo de la cancelación solo si la salida está cancelada", () => {
+    const cancelled = parseBookingSummary({
+      ...raw,
+      outing: { ...raw.outing, status: "cancelled", cancellation_reason: "  Por lluvia " },
+    });
+    expect(cancelled?.outing.cancellationReason).toBe("Por lluvia");
+    const published = parseBookingSummary({ ...raw, outing: { ...raw.outing, cancellation_reason: "Por lluvia" } });
+    expect(published?.outing.cancellationReason).toBe("");
+    const noReason = parseBookingSummary({ ...raw, outing: { ...raw.outing, status: "cancelled", cancellation_reason: null } });
+    expect(noReason?.outing.cancellationReason).toBe("");
   });
 
   it("null si no hay reserva o vino rota", () => {

@@ -11,6 +11,7 @@ erDiagram
   bookings ||--o{ booking_audit : "registro"
   bookings ||--o{ payments : "pagos"
   bookings ||--o| confirmation_emails : "mail de confirmación"
+  bookings ||--o| cancellation_emails : "aviso de cancelación"
 
   proposals {
     uuid id PK
@@ -30,6 +31,7 @@ erDiagram
     timestamptz starts_at
     integer capacity
     outing_status status
+    text cancellation_reason "motivo, si se canceló"
   }
   fares {
     uuid id PK
@@ -76,6 +78,12 @@ erDiagram
     text status
   }
   confirmation_emails {
+    uuid booking_id PK, FK
+    text status
+    text link_token_hash
+    timestamptz sent_at
+  }
+  cancellation_emails {
     uuid booking_id PK, FK
     text status
     text link_token_hash

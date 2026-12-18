@@ -95,7 +95,7 @@ function book(
     p_outing_id: outingId,
     p_contact_name: extra.name ?? "Ana Pérez",
     p_contact_phone: extra.phone ?? "3425123456",
-    p_contact_email: extra.email ?? null,
+    p_contact_email: extra.email === undefined ? "ana@example.com" : extra.email,
     p_participants: participants,
     p_guardian_dni: extra.guardian ?? null,
     p_consent: extra.consent === undefined ? true : extra.consent,
@@ -286,7 +286,14 @@ describe("create_booking: datos", () => {
     await expectRejected(book(o.id, p(), { name: "   " }), /nombre y apellido/);
     await expectRejected(book(o.id, p(), { phone: "342-512" }), /teléfono/);
     await expectRejected(book(o.id, p(), { phone: "+543425123456" }), /teléfono/);
-    await expectRejected(book(o.id, p(), { email: "ana@" }), /email/);
+    await expectRejected(book(o.id, p(), { email: "ana@" }), /Revisá el email/);
+  });
+
+  it("el email es obligatorio (desde el 18/12)", async () => {
+    const o = await makeOuting();
+    const p = () => [adult(o.adult)];
+    await expectRejected(book(o.id, p(), { email: null }), /Escribí tu email/);
+    await expectRejected(book(o.id, p(), { email: "   " }), /Escribí tu email/);
   });
 
   it("valida cada participante, con su número", async () => {

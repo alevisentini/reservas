@@ -98,7 +98,8 @@ export async function sendConfirmationEmail(
   }
 }
 
-async function deliver(config: MailConfig, mail: ConfirmationEmail): Promise<void> {
+/** Manda un mail por SMTP (Gmail del Chimi; Mailpit en la PC). Lanza si no sale. */
+export async function deliver(config: MailConfig, mail: ConfirmationEmail): Promise<void> {
   const transport = nodemailer.createTransport({
     host: config.host,
     port: config.port,
@@ -119,7 +120,7 @@ async function deliver(config: MailConfig, mail: ConfirmationEmail): Promise<voi
 }
 
 /** WhatsApp del Chimi (Ajustes) para el link del mail. Vacío si no está o si falla. */
-async function loadWhatsapp(): Promise<string> {
+export async function loadWhatsapp(): Promise<string> {
   const { data } = await createPublicClient().from("app_config").select("whatsapp").eq("id", 1).maybeSingle();
   return typeof data?.whatsapp === "string" ? data.whatsapp : "";
 }
