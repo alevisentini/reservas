@@ -37,9 +37,18 @@ const REQUIRED: ProposalField[] = ["title", "cancellation_policy"];
 const inputClass =
   "w-full rounded-[10px] border-2 border-linea bg-white px-3 py-2.5 text-base focus:border-celeste focus:outline-none aria-[invalid=true]:border-rojo";
 
-export function ProposalForm({ id, initial }: { id: string | null; initial: ProposalInput }) {
+export function ProposalForm({
+  id,
+  initial,
+  initialManualFreeApproval,
+}: {
+  id: string | null;
+  initial: ProposalInput;
+  initialManualFreeApproval: boolean;
+}) {
   const [state, action, pending] = useActionState<ProposalFormState, FormData>(saveProposal, {
     values: initial,
+    manualFreeApproval: initialManualFreeApproval,
     errors: {},
     error: null,
     saved: false,
@@ -98,6 +107,23 @@ export function ProposalForm({ id, initial }: { id: string | null; initial: Prop
           </div>
         );
       })}
+
+      <div className="grid gap-1">
+        <label className="flex min-h-11 items-start gap-3 text-[15px] font-semibold text-tinta">
+          <input
+            type="checkbox"
+            name="manual_free_approval"
+            defaultChecked={state.manualFreeApproval}
+            aria-describedby="manual_free_approval-hint"
+            className="mt-0.5 size-6 shrink-0 accent-rojo"
+          />
+          Aprobar las reservas sin cargo a mano
+        </label>
+        <span id="manual_free_approval-hint" className="text-[14px] text-gris">
+          Si no la marcás, una reserva sin cargo se confirma sola al enviarla, si hay lugar. Marcala
+          si querés revisar cada una (por ejemplo, para un cupo muy chico o una invitación especial).
+        </span>
+      </div>
 
       <div aria-live="polite">
         {state.error ? (

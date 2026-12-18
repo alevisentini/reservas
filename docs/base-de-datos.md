@@ -74,6 +74,7 @@ El "formato" de una salida: qué es, dónde se encuentra la gente, qué incluye.
 | `what_to_bring` | text | ≤ 1000 | Qué llevar. |
 | `notes` | text | ≤ 2000 | Observaciones. |
 | `cancellation_policy` | text | 1 a 2000, default el texto de 24 h | Política de cancelación de la propuesta (`ESPECIFICACION.md`, sección 6 ter). Cada reserva guarda una copia al reservar. |
+| `manual_free_approval` | boolean | default `false` | Si es `true`, las reservas sin cargo de esta propuesta quedan pendientes para que las apruebe el admin. Si es `false`, `create_booking` las confirma al reservar (`ESPECIFICACION.md`, sección 6 quinquies). |
 | `cover_photo_path` | text | ≤ 300, opcional | Ruta en el bucket `photos` de la foto de portada (siempre una de su galería). |
 | `created_at`, `updated_at` | timestamptz | `updated_at` automático | |
 
@@ -282,7 +283,7 @@ Las funciones del admin son `security invoker`: corren con los permisos de quien
 | `is_admin()` → boolean | público y admin | Dice si el usuario actual está en `admins`. Es `security definer`: lee `admins` sin exponerla. La usan las políticas RLS. |
 | `outing_availability()` → (outing_id, capacity, confirmed, available) | público y admin | Cupo de cada salida publicada o cerrada: total, confirmados y disponibles. **Solo conteos, nunca datos de personas.** Es `security definer` porque el público no puede leer reservas. Es la única fórmula de cupo: la usan `upcoming_outings` y `create_booking`. |
 | `upcoming_outings(p_proposal_id?)` → (outing_id, proposal_id, starts_at, status, available, bookable) | público y admin | Próximas salidas de la cartelera: publicadas o cerradas, con fecha futura, ordenadas por fecha; opcionalmente de una sola propuesta. `bookable` = publicada y con lugar (la misma regla que aplica `create_booking`; el interruptor general se lee aparte en `app_config`). Solo conteos. |
-| `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni, p_consent)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, access_token, total_amount}`. |
+| `create_booking(p_outing_id, p_contact_name, p_contact_phone, p_contact_email, p_participants, p_guardian_dni, p_consent)` → jsonb | público y admin | **Única forma de crear una reserva.** Ver "Reglas de `create_booking`" abajo. Devuelve `{booking_id, status, access_token, total_amount}` (`status` es `confirmed` si se confirmó sola por ser sin cargo). |
 | `booking_summary(p_booking_id, p_token)` → jsonb | público y admin | Resumen de una reserva para quien la hizo (página `/reserva/[id]`). Solo responde si el `sha256` de `p_token` coincide con `access_token_hash` o con el `link_token_hash` del mail de confirmación (`confirmation_emails`) o del aviso de cancelación (`cancellation_emails`); si no, o si la reserva no existe, devuelve `null` (no distingue los dos casos). Devuelve estado, total, nombre del contacto, el pago que define cómo sigue (`payment`: estado y detalle de Mercado Pago; uno aprobado si hay, si no uno en revisión, si no el último: el mismo orden que `payment_block`), si se puede pagar (`pay_block`, de `payment_block`), el motivo de rechazo (solo si está rechazada), la política de cancelación de la reserva (`cancellation_policy`, la copia), la salida (fecha, estado, motivo de la cancelación si está cancelada, título y punto de encuentro de la propuesta) y los participantes con su nombre y tarifa, en el orden de las tarifas y, dentro de cada una, en el orden en que se cargaron (`position`). **Nunca** devuelve DNI, nacimientos, aclaraciones, teléfono, email ni notas del admin. |
 | `record_payment(p_key, p_mp_payment_id, p_booking_id, p_status, p_status_detail, p_amount, p_currency, p_payment_method, p_approved_at)` → jsonb | el servidor (con la clave de pagos) | Registra un pago de Mercado Pago y, si quedó aprobado, intenta confirmar la reserva. Ver "Reglas de `record_payment`" abajo. |
 | `claim_confirmation_email(p_key, p_booking_id, p_link_token_hash, p_resend)` → jsonb | el servidor (con la clave de pagos) o el admin | "Toma" el envío del mail de confirmación una sola vez, con la reserva bloqueada. Devuelve `{result}`: `claimed` (con email, nombre del contacto, total, fecha, título, punto de encuentro, política de cancelación de la reserva y cantidad de personas; **nunca** DNI, teléfono ni aclaraciones), `already_sent` (salvo `p_resend`, el "Reenviar" del admin), `in_progress` (otro pedido lo está mandando), `not_confirmed`, `no_email` o `unknown_booking`. Guarda `p_link_token_hash` como el código del link. Errores: `42501` sin clave ni admin, `22023` si el hash no es sha256 en hexadecimal. |
@@ -323,7 +324,7 @@ Es `security definer`: el público no tiene permisos sobre `bookings` ni `partic
 - la salida esté publicada y no haya empezado. Una salida en borrador, cancelada o inexistente responde "No encontramos esa salida"; una cerrada, "La inscripción … está cerrada";
 - el contacto tenga nombre (1 a 120), teléfono de 8 a 15 números y email con formato válido (obligatorio desde el 18/12; se guarda en minúsculas): "Escribí tu email: por ahí te mandamos la confirmación." o "Revisá el email.";
 - haya de 1 a 20 participantes, y no más que los lugares libres (cupo − confirmados). Las pendientes no cuentan: esto no garantiza el lugar; lo garantiza la aprobación;
-- cada participante tenga nombre, DNI de 7 u 8 números (sin repetir dentro de la reserva), una tarifa **de esa salida**, fecha de nacimiento válida y no futura, y aclaraciones de hasta 1000 caracteres. El error dice qué número de participante falla;
+- cada participante tenga nombre, DNI de 7 u 8 números (sin repetir dentro de la reserva ni en otra reserva pendiente o confirmada de la misma salida, desde el 18/12: "El DNI X ya tiene una reserva para esta salida."), una tarifa **de esa salida**, fecha de nacimiento válida y no futura, y aclaraciones de hasta 1000 caracteres. El error dice qué número de participante falla;
 - si alguno es menor el día de la salida, haya DNI de adulto responsable, y que no sea el de un menor de la reserva. Puede ser de otro participante o de un adulto que no viaja.
 
 Además:
@@ -332,17 +333,19 @@ Además:
 - **Menor** = no cumplió 18 años el día de la salida, con la fecha de Argentina (una salida a las 23:30 del 15/06 es el 16/06 en UTC, pero cuenta el 15/06). Quien nació un 29/02 cumple los 18 el 28/02 si ese año no es bisiesto.
 - **Total:** la suma de los precios de las tarifas en la base. El navegador no manda precios.
 - **Código secreto:** 32 bytes aleatorios en hexadecimal (64 caracteres). Se devuelve una sola vez; en la base queda solo su hash SHA-256 (`access_token_hash`). La app lo guarda en una cookie httpOnly limitada a `/reserva/<id>`; con él quien reservó ve su reserva (`booking_summary`) y la paga.
+- **Bloqueo de la salida:** desde el 18/12 bloquea la fila de la salida (`select … for update`) al empezar, como el trigger de confirmación. Así, dos reservas de la misma salida se hacen de a una: el control del DNI repetido y la confirmación de las sin cargo no se pisan.
+- **Sin cargo (desde el 18/12):** si el total es $0 y la propuesta no tiene `manual_free_approval`, la confirma en el mismo paso con un `update` a `confirmed`, que pasa por el trigger `bookings_confirm_check` (mismo control de cupo; `confirmed_by` queda vacío porque reserva el público). Si el trigger dice que falta lugar (`CH002`), la función responde "No quedan lugares suficientes para esta salida." (`CH001`) y no se crea nada. La app manda el mail de confirmación después de responder.
 - **Todo o nada:** si algo falla, no queda ni la reserva ni ningún participante.
 
 **Confirmar una reserva (regla crítica 2)**
 
-Toda confirmación pasa por el trigger `bookings_confirm_check`: `approve_booking`, `record_payment` o un `update` directo del admin. El trigger:
+Toda confirmación pasa por el trigger `bookings_confirm_check`: `approve_booking`, `record_payment`, `create_booking` (sin cargo) o un `update` directo del admin. El trigger:
 - bloquea la fila de la salida (`select … for update`), igual que `save_outing` y el trigger de cupo. Así, dos confirmaciones de la misma salida, o una confirmación y un cambio de cupo, se hacen de a una;
 - después del bloqueo cuenta los participantes confirmados (sin esta reserva) y rechaza si con los de esta reserva se pasa del cupo: "Faltan N lugares: la salida tiene X libres y la reserva es de Y." (`CH002`);
 - rechaza si la salida está cancelada o en borrador (`CH003`);
-- pone `confirmed_at` y `confirmed_by` (`auth.uid()`, vacío si fue un pago).
+- pone `confirmed_at` y `confirmed_by` (`auth.uid()`, vacío si fue un pago o una reserva sin cargo del público). La ficha del admin muestra "por el admin" si hay `confirmed_by`, "al reservar (sin cargo)" si el total es $0 y "por el pago" en el resto.
 
-Tests de concurrencia en `tests/db/approve-booking.test.ts` y `tests/db/payments.test.ts`: dos aprobaciones a la vez, bajar el cupo mientras se aprueba y dos pagos por el último lugar. Sin el bloqueo, fallan.
+Tests de concurrencia en `tests/db/approve-booking.test.ts`, `tests/db/payments.test.ts` y `tests/db/free-bookings.test.ts`: dos aprobaciones a la vez, bajar el cupo mientras se aprueba, dos pagos por el último lugar y dos reservas sin cargo por los últimos lugares. Sin el bloqueo, fallan.
 
 **Reglas de `record_payment`**
 
@@ -365,7 +368,7 @@ La llama el servidor (rol `anon`, sin sesión; `src/lib/payments-server.ts`) des
 
 Una sola regla para la página de la reserva (mostrar el botón) y para el servidor (antes de crear el pago en Mercado Pago). Devuelve `null` si se puede, o el primer motivo que encuentra, en este orden:
 - `not_pending`: la reserva no está pendiente (o no existe);
-- `free`: total $0, la aprueba el admin;
+- `free`: total $0, no se paga (se confirma sola al reservar o la aprueba el admin);
 - `paid`: ya tiene un pago `approved`;
 - `in_review`: tiene un pago `in_process`, `authorized` o `in_mediation` (no pagar dos veces). Un pago `rejected`, `cancelled` o `pending` no bloquea: se puede volver a intentar;
 - `closed`: las reservas están cerradas (`app_config.bookings_enabled`);
@@ -445,6 +448,8 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | El aviso de cancelación sale una vez por reserva, solo a pendientes y confirmadas con email de una salida cancelada, sin datos sensibles | `claim_cancellation_email` (solo admin; bloquea la reserva; decide y elige los datos) | lo manda al cancelar la salida, si no empezó; escapa el HTML |
 | Motivo de cancelación solo en salidas canceladas | check en `outings.cancellation_reason` | lo pide al cancelar (opcional, hasta 300) |
 | Email obligatorio al reservar | `create_booking` | valida el formulario |
+| Sin cargo se confirma sola, con el control de cupo (salvo aprobación manual de la propuesta) | `create_booking` + trigger `bookings_confirm_check`; `proposals.manual_free_approval` | casilla en el editor de la propuesta; manda el mail de confirmación |
+| Un DNI no está en dos reservas activas de la misma salida | `create_booking` (con la salida bloqueada) | muestra el error de la base |
 | El link del mail abre solo esa reserva | `booking_summary` compara el hash de `confirmation_emails.link_token_hash` o `cancellation_emails.link_token_hash` | `/reserva/[id]/abrir` deja la cookie solo si `booking_summary` respondió |
 | Rechazo con motivo | check `bookings_rejection_reason_required` + `reject_booking` | campo obligatorio en la ficha de la reserva |
 | Rechazar solo pendientes; cancelar solo pendientes o confirmadas | `reject_booking`, `cancel_booking` (bloquean la reserva) | muestra solo los botones que corresponden |
@@ -485,3 +490,4 @@ La clave `service_role` saltea RLS: solo se usa en scripts locales (`create-admi
 | `20261215000000_confirmation_emails.sql` | Mail de confirmación: tabla `confirmation_emails`, `private.server_or_admin`, `claim_confirmation_email`, `finish_confirmation_email` y `booking_summary` que acepta también el código del link del mail. |
 | `20261215010000_cancellation_policy.sql` | Política de cancelación por propuesta (`proposals.cancellation_policy`, con el texto de 24 h en las existentes), su copia en cada reserva (`bookings.cancellation_policy` y el trigger `bookings_cancellation_policy`), y `booking_summary` y `claim_confirmation_email` que la devuelven. |
 | `20261218000000_outing_cancellation_notice.sql` | Aviso por mail al cancelar una salida: `outings.cancellation_reason`, tabla `cancellation_emails`, `claim_cancellation_email` y `finish_cancellation_email` (solo admin), `booking_summary` con el motivo y el código del link del aviso; `create_booking` con el email obligatorio. |
+| `20261218010000_free_bookings_auto_confirm.sql` | Reservas sin cargo que se confirman solas: `proposals.manual_free_approval`; `create_booking` bloquea la salida, rechaza un DNI con otra reserva activa en la salida, confirma las de total $0 (salvo aprobación manual) y devuelve `status`. |

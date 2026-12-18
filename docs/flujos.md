@@ -29,7 +29,7 @@ Este documento también sirve de plan de pruebas: cada flujo tiene un id (A1, P1
 | P2 | Ver el detalle de una salida | Público | ✅ | Sí |
 | P3 | Reservar con participantes (y menores) | Público | ✅ | Sí |
 | P4 | Pagar con Mercado Pago | Público | ✅ (probado en producción con un pago real el 15/12) | Sí |
-| P5 | Reserva sin pago (total $0) | Público | ✅ (la aprueba el admin en A9) | Sí |
+| P5 | Reserva sin pago (total $0) | Público | ✅ (se confirma sola; a mano en A9 si la propuesta lo pide) | Sí |
 | P6 | Aviso por WhatsApp | Público | ✅ | Sí |
 | P7 | Mail de confirmación | Público | ✅ | Sí |
 | P8 | Aviso por mail si se cancela la salida | Público | ✅ | Sí |
@@ -93,6 +93,7 @@ Una propuesta es el "formato" de una salida (título, descripciones, punto de en
    - Punto de encuentro (300).
    - Qué incluye (1.000), Qué llevar (1.000), Observaciones (2.000; por ejemplo, qué pasa si llueve).
    - Política de cancelación (2.000, varias líneas). Arranca con el texto de siempre: "Si cancelás hasta 24 horas antes de la salida, te devolvemos el 100 %. Después, no hay devolución. Para cancelar, escribile al Chimi por WhatsApp con tu código de reserva." Se cambia por propuesta (por ejemplo, un viaje a Buenos Aires). Cada reserva guarda la que estaba al reservar: si se cambia, las reservas hechas no cambian (`ESPECIFICACION.md`, sección 6 ter). Vacía: "Escribí la política de cancelación."
+   - Casilla **Aprobar las reservas sin cargo a mano**, desmarcada de entrada: "Si no la marcás, una reserva sin cargo se confirma sola al enviarla, si hay lugar. Marcala si querés revisar cada una (por ejemplo, para un cupo muy chico o una invitación especial)." Con la casilla marcada, las reservas sin cargo quedan pendientes para aprobar en A9 (P5).
 3. Tocar **Crear propuesta**: se abre la pantalla de la propuesta (`/admin/propuestas/[id]`).
 
 **Pasos para editar**
@@ -248,7 +249,7 @@ Sirve para eventos recurrentes ("todos los sábados del mes") y para reprogramar
    - reclamo o contracargo de Mercado Pago: revisarlo allá.
    
    Aparecen aunque la salida ya haya pasado. Ordenadas por llegada.
-2. **Sin cargo, para aprobar**: pendientes con total $0. Por llegada.
+2. **Sin cargo, para aprobar**: pendientes con total $0 (de propuestas que piden aprobarlas a mano, o anteriores al 18/12: las demás se confirman solas, P5). Por llegada.
 3. **Esperando el pago**: pendientes con total mayor a $0. Se confirman solas al acreditarse el pago. Por fecha de la salida.
 4. **Confirmadas**: de salidas que no empezaron. Por fecha de la salida.
 
@@ -256,7 +257,7 @@ Las de salidas pasadas y las rechazadas o canceladas sin nada pendiente no se li
 
 **Buscar por código** (arriba de la bandeja, `/admin/reservas?codigo=…`): acepta el código con o sin `#`, espacios, guiones o minúsculas, o el id entero. Busca entre **todas** las reservas (también pasadas, rechazadas o canceladas) y muestra solo esas, en "Búsqueda" (sin la bandeja), con **Limpiar búsqueda**. Se busca en la base por el rango de ids que empiezan con ese código. Errores: "Escribí el código de 8 letras y números que viene en el mensaje (por ejemplo, 1A2B3C4D)." · "No hay reservas con el código X."
 
-**Ficha de la reserva** (`/admin/reservas/[id]`): código, estado, total, cuándo y cómo se confirmó (por el pago o por el admin), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle), el mail de confirmación (P7: "enviado el…", "se está mandando", "no se pudo mandar" o "No dejó email"), el aviso de cancelación si la salida se canceló (P8, con **Reenviar aviso**) y notas internas.
+**Ficha de la reserva** (`/admin/reservas/[id]`): código, estado, total, cuándo y cómo se confirmó ("por el pago", "por el admin" o "al reservar (sin cargo)"), motivo del rechazo, contacto (teléfono, email, DNI del adulto responsable), participantes con DNI, nacimiento, tarifa, aclaraciones y la marca **Menor** (a la fecha de la salida), los pagos de Mercado Pago (estado, monto, número, medio, detalle), el mail de confirmación (P7: "enviado el…", "se está mandando", "no se pudo mandar" o "No dejó email"), el aviso de cancelación si la salida se canceló (P8, con **Reenviar aviso**) y notas internas.
 
 **Acciones** (solo las que permite el estado; la base lo vuelve a controlar):
 - **Aprobar** (pendiente): revisa el cupo de forma atómica en la base (`approve_booking`). Si no alcanza, no aprueba y avisa "Faltan N lugares: la salida tiene N libres y la reserva es de N." Si aprueba y hay email, manda el mail de confirmación (P7) y lo dice: "Reserva aprobada. Le mandamos el mail de confirmación." (o que no se pudo, o que falta configurarlo).
@@ -359,8 +360,8 @@ Entrada: botón **Reservar este día** del detalle (solo si la fecha acepta rese
 2. **Quiénes van:** por persona, nombre y apellido, DNI (se acepta con puntos), fecha de nacimiento (dd/mm/aaaa; con el teclado numérico del celular, las barras se ponen solas) y aclaraciones opcionales. Si alguien es menor **el día de la salida**, aparece la etiqueta "Menor el día de la salida".
 3. **Adulto responsable** (solo con un menor): uno de los participantes mayores u "Otro adulto que no viaja" con su DNI. Si se saca a la persona elegida, la elección se borra.
 4. **Contacto:** nombre y apellido, WhatsApp (se acepta con `+54`, espacios o guiones; se guardan solo los números) y email, obligatorio desde el 18/12 ("Te mandamos la confirmación de la reserva y, si se cancela la salida, el aviso.", P7 y P8). El WhatsApp dice "Con código de área. Por acá te escribe el Chimi si hace falta."
-5. **Resumen:** total y leyenda: "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."). La **política de cancelación** de la propuesta, el aviso de privacidad desplegable (finalidad, datos de salud, que se guardan para el registro de las salidas salvo que se pida borrarlos, los mails de la reserva (la confirmación y, si se cancela la salida, el aviso) desde el Gmail del Chimi, los servicios donde quedan guardados, Mercado Pago y cómo pedir ver, corregir o borrar por WhatsApp) y la casilla obligatoria: "Leí cómo se usan los datos y la política de cancelación, y acepto que los datos se usen para esta reserva, incluidas las aclaraciones de salud."
-6. **Enviar reserva:** se crea pendiente y se pasa a `/reserva/[id]`. El código secreto de la reserva queda en una cookie privada de esa página, nunca en la URL.
+5. **Resumen:** total y leyenda: "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago." (total $0: "Esta reserva no se paga. Tu lugar queda confirmado al enviarla.", o "…cuando el Chimi apruebe tu inscripción." si la propuesta pide aprobarlas a mano, P5). La **política de cancelación** de la propuesta, el aviso de privacidad desplegable (finalidad, datos de salud, que se guardan para el registro de las salidas salvo que se pida borrarlos, los mails de la reserva (la confirmación y, si se cancela la salida, el aviso) desde el Gmail del Chimi, los servicios donde quedan guardados, Mercado Pago y cómo pedir ver, corregir o borrar por WhatsApp) y la casilla obligatoria: "Leí cómo se usan los datos y la política de cancelación, y acepto que los datos se usen para esta reserva, incluidas las aclaraciones de salud."
+6. **Enviar reserva:** se crea pendiente (sin cargo: confirmada, P5) y se pasa a `/reserva/[id]`. El código secreto de la reserva queda en una cookie privada de esa página, nunca en la URL.
 
 Errores (debajo de cada campo; el foco va al primero y el error se va al corregir el campo):
 - "Escribí nombre y apellido." · "El DNI tiene que tener 7 u 8 números." · "Este DNI ya está en la persona N." · "Escribí la fecha de nacimiento como dd/mm/aaaa." (también si es futura)
@@ -368,6 +369,7 @@ Errores (debajo de cada campo; el foco va al primero y el error se va al corregi
 - "Como va un menor, elegí quién es el adulto responsable." · "El DNI del adulto responsable tiene que tener 7 u 8 números." · "El adulto responsable tiene que ser mayor de 18 el día de la salida." · "Completá el DNI y la fecha de nacimiento del adulto responsable."
 - "Para reservar tenés que aceptar el uso de los datos."
 - Si se llena mientras se completaba: "Se completó el cupo de esta salida mientras completabas el formulario." No se crea nada.
+- Si un DNI ya tiene una reserva pendiente o confirmada en esa salida (desde el 18/12): "El DNI X ya tiene una reserva para esta salida." No se crea nada. Si la otra fue rechazada o cancelada, se puede.
 - Si el admin cambió las tarifas con el formulario abierto: "Cambiaron las tarifas de esta salida. Recargá la página para ver las actuales." No se crea nada.
 - Al sumar o sacar personas después de un error, los errores de cada persona se ocultan (las filas cambian de número).
 
@@ -375,9 +377,9 @@ Al volver atrás desde la reserva recibida no aparece el formulario lleno: "Ya e
 
 Sin formulario: reservas cerradas ("Reservas en camino"), cupo completo, inscripción cerrada, o salida en borrador, cancelada, que ya empezó o inexistente ("Esta salida ya no está disponible").
 
-**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva", con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está, el total y la política de cancelación que aceptó (la copia de la reserva, aunque después cambie la de la propuesta; las reservas anteriores a la política no la muestran). Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo), "Pago en revisión", "Pago rechazado", "Pago recibido" (pagada pero sin confirmar: la revisa el Chimi), "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa con el motivo, si el Chimi lo escribió ("Esta salida se canceló: por lluvia"). El pago se explica en P4. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días) o el que abrió el link de un mail (confirmación, P7, o aviso de cancelación, P8); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
+**Reserva recibida** (`/reserva/[id]`): "¡Listo! Recibimos tu reserva" (si quedó confirmada, como una sin cargo, "Tu reserva"), con el estado, qué sigue, la salida (título, fecha y punto de encuentro), quiénes van con su tarifa, a nombre de quién está, el total y la política de cancelación que aceptó (la copia de la reserva, aunque después cambie la de la propuesta; las reservas anteriores a la política no la muestran). Sin DNI, aclaraciones, teléfono ni email. Estados: "Pendiente de pago", "Pendiente" (sin cargo, con aprobación manual), "Pago en revisión", "Pago rechazado", "Pago recibido" (pagada pero sin confirmar: la revisa el Chimi), "Confirmada", "Rechazada" (con el motivo) y "Cancelada"; si la salida se canceló, lo avisa con el motivo, si el Chimi lo escribió ("Esta salida se canceló: por lluvia"). El pago se explica en P4. Solo la ve el navegador donde se hizo la reserva (la cookie dura 60 días) o el que abrió el link de un mail (confirmación, P7, o aviso de cancelación, P8); en otro, o con un id que no existe: "No encontramos esta reserva". Si el id llega en mayúsculas, redirige a la dirección en minúsculas (la de la cookie).
 
-**Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, la política aceptada aunque cambie, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
+**Tests:** `tests/e2e/publico/p3-reservar.spec.ts` recorre todo lo anterior (reserva completa con y sin menores, sin cargo, DNI con otra reserva en la salida, límites de cantidad, cada error y cada caso sin formulario) y verifica en la base lo que quedó guardado. `tests/e2e/publico/p3-reserva-recibida.spec.ts` prueba la página de la reserva: el resumen, la política aceptada aunque cambie, que no muestra datos sensibles, que otro navegador o un código ajeno no la ven, y cada estado. En la base, `tests/db/booking-summary.test.ts`. Las reglas también están en `tests/unit/booking-form.test.ts` y, en la base, en `tests/db/create-booking.test.ts`.
 
 ### P4. Pagar con Mercado Pago ✅ · Smoke
 En la página de la reserva (`/reserva/[id]`), debajo del estado: **Pagar $X con Mercado Pago**.
@@ -393,9 +395,16 @@ Errores: sin credenciales de Mercado Pago en el servidor, "Todavía no se puede 
 **Tests:** `tests/e2e/publico/p3-reserva-recibida.spec.ts` (el botón en cada estado y el aviso sin credenciales), `tests/e2e/publico/p4-pago.spec.ts` (la vuelta no confía en la URL, aviso sin firma), `tests/unit/payment.test.ts` (el pedido a Mercado Pago, sin red), `tests/unit/payment-sync.test.ts` (firma del aviso, lectura del pago), `tests/db/payment-sync-server.test.ts` (el camino completo con Mercado Pago simulado) y, en la base, `tests/db/booking-summary.test.ts` (cuándo se puede pagar), `tests/db/payments.test.ts` y `tests/db/approve-booking.test.ts`.
 
 ### P5. Reserva sin pago (total $0) ✅ · Smoke
-Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."; la reserva queda pendiente y la página de la reserva lo repite, sin botón de pago. Con una sola persona paga, ya hay que pagar. El admin la aprueba desde la bandeja, en el grupo "Sin cargo, para aprobar" (A9), con la misma regla de cupo.
+Se decide por el **total de la reserva**, no por la salida: en una salida con tarifas pagas y gratis, si todos eligen tarifas gratis no se paga. Con una sola persona paga, ya hay que pagar.
 
-**Tests:** `tests/e2e/publico/p5-sin-pago.spec.ts` (y la salida toda gratuita en P3).
+Desde el 18/12 (`ESPECIFICACION.md`, sección 6 quinquies):
+1. El formulario muestra "Sin cargo" y "Esta reserva no se paga. Tu lugar queda confirmado al enviarla."
+2. Al enviarla, la base la crea y la **confirma en el mismo paso**, con el control de cupo atómico de la aprobación (dos a la vez por los últimos lugares se resuelven de a una). La página de la reserva dice "Confirmada" y "Tu lugar está confirmado. ¡Nos vemos en la salida!", sin botón de pago, y sale el mail de confirmación (P7). En la ficha del admin: "Confirmada … al reservar (sin cargo)".
+3. Si no alcanza el lugar: "Se completó el cupo de esta salida mientras completabas el formulario." No se crea nada.
+
+**Aprobación manual:** si la propuesta tiene marcada "Aprobar las reservas sin cargo a mano" (A2), el formulario dice "…cuando el Chimi apruebe tu inscripción.", la reserva queda **pendiente** y la página lo repite. El admin la aprueba desde la bandeja, en el grupo "Sin cargo, para aprobar" (A9), con la misma regla de cupo. Las sin cargo que estaban pendientes antes del 18/12 siguen ahí.
+
+**Tests:** `tests/e2e/publico/p5-sin-pago.spec.ts` (confirmada sola con su mail, aprobación manual, sin lugar, una persona paga) y la salida toda gratuita en P3. En la base, `tests/db/free-bookings.test.ts` (también la concurrencia y el DNI repetido).
 
 ### P6. Aviso por WhatsApp ✅ · Smoke
 En la página de la reserva (`/reserva/[id]`), debajo del resumen: **Escribile al Chimi por WhatsApp**. Abre WhatsApp (`wa.me`, en otra pestaña) con el número de **Ajustes** (A11) y este mensaje:

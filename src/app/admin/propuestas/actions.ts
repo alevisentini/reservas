@@ -13,6 +13,8 @@ import { removePhotoFiles } from "./photo-storage";
 
 export type ProposalFormState = {
   values: ProposalInput;
+  /** Las reservas sin cargo esperan la aprobación del admin (si no, se confirman solas). */
+  manualFreeApproval: boolean;
   errors: ProposalErrors;
   error: string | null;
   saved: boolean;
@@ -36,9 +38,12 @@ export async function saveProposal(
   }
 
   const parsed = parseProposal((f) => formData.get(f));
+  // Casilla: viene "on" solo si está marcada.
+  const manualFreeApproval = formData.get("manual_free_approval") === "on";
   if (!parsed.ok) {
     return {
       values: parsed.values,
+      manualFreeApproval,
       errors: parsed.errors,
       error: "Revisá los campos marcados.",
       saved: false,
@@ -48,25 +53,25 @@ export async function saveProposal(
   if (id === null) {
     const { data, error } = await supabase
       .from("proposals")
-      .insert(parsed.data)
+      .insert({ ...parsed.data, manual_free_approval: manualFreeApproval })
       .select("id")
       .single<{ id: string }>();
-    if (error) return { values: parsed.data, errors: {}, error: SAVE_ERROR, saved: false };
+    if (error) return { values: parsed.data, manualFreeApproval, errors: {}, error: SAVE_ERROR, saved: false };
     redirect(`/admin/propuestas/${data.id}`);
   }
 
   const { data, error } = await supabase
     .from("proposals")
-    .update(parsed.data)
+    .update({ ...parsed.data, manual_free_approval: manualFreeApproval })
     .eq("id", id)
     .select("id");
-  if (error) return { values: parsed.data, errors: {}, error: SAVE_ERROR, saved: false };
+  if (error) return { values: parsed.data, manualFreeApproval, errors: {}, error: SAVE_ERROR, saved: false };
   if (!data?.length) {
-    return { values: parsed.data, errors: {}, error: "La propuesta ya no existe.", saved: false };
+    return { values: parsed.data, manualFreeApproval, errors: {}, error: "La propuesta ya no existe.", saved: false };
   }
 
   refresh();
-  return { values: parsed.data, errors: {}, error: null, saved: true };
+  return { values: parsed.data, manualFreeApproval, errors: {}, error: null, saved: true };
 }
 
 /** Borra una propuesta solo si no tiene salidas (la base también lo impide). */
@@ -111,5 +116,5 @@ const SAVE_ERROR = "No pudimos guardar la propuesta. Probá de nuevo.";
 
 function emptyState(): ProposalFormState {
   const values = Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f, ""])) as ProposalInput;
-  return { values, errors: {}, error: null, saved: false };
+  return { values, manualFreeApproval: false, errors: {}, error: null, saved: false };
 }

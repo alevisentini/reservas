@@ -124,7 +124,11 @@ async function BookingDetailView({ params }: { params: PageProps<"/admin/reserva
           {b.confirmedAt ? (
             <span className="text-gris">
               Confirmada el {formatOutingDate(b.confirmedAt)}
-              {b.confirmedByPayment ? " por el pago" : " por el admin"}
+              {b.confirmedHow === "payment"
+                ? " por el pago"
+                : b.confirmedHow === "auto"
+                  ? " al reservar (sin cargo)"
+                  : " por el admin"}
             </span>
           ) : null}
         </div>

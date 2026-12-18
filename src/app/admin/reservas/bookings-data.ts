@@ -85,7 +85,8 @@ export type BookingDetail = InboxBooking & {
   rejectionReason: string | null;
   adminNotes: string | null;
   confirmedAt: string | null;
-  confirmedByPayment: boolean;
+  /** Cómo se confirmó: el pago, el admin o sola al reservar (sin cargo). null si no está confirmada. */
+  confirmedHow: "payment" | "admin" | "auto" | null;
   participants: {
     id: string;
     fullName: string;
@@ -208,7 +209,8 @@ export async function loadBookingDetail(
     rejectionReason: data.rejection_reason,
     adminNotes: data.admin_notes,
     confirmedAt: data.confirmed_at,
-    confirmedByPayment: data.status === "confirmed" && !data.confirmed_by,
+    confirmedHow:
+      data.status !== "confirmed" ? null : data.confirmed_by ? "admin" : data.total_amount === 0 ? "auto" : "payment",
     participants,
     paymentList,
     confirmationEmail: data.confirmation_email

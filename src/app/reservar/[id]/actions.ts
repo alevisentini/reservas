@@ -1,9 +1,11 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { BOOKING_COOKIE, BOOKING_COOKIE_DAYS, bookingPath } from "@/lib/booking-cookie";
 import { PUBLIC_ERROR_CODE } from "@/lib/booking-errors";
 import { draftFromUnknown, parseBooking, type BookingErrors } from "@/lib/booking-form";
+import { sendConfirmationEmail } from "@/lib/confirmation-email-server";
 import { createPublicClient } from "@/lib/supabase/public";
 import { loadBookableOuting } from "./booking-data";
 
@@ -79,7 +81,7 @@ export async function createBooking(
     return { errors: {}, formError: "No pudimos enviar la reserva. Probá de nuevo en un ratito." };
   }
 
-  const result = data as { booking_id: string; access_token: string };
+  const result = data as { booking_id: string; access_token: string; status?: string };
   (await cookies()).set(BOOKING_COOKIE, result.access_token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -87,5 +89,10 @@ export async function createBooking(
     path: bookingPath(result.booking_id),
     maxAge: BOOKING_COOKIE_DAYS * 24 * 60 * 60,
   });
+  // Sin cargo y confirmada sola: el mail de confirmación sale después de responder, para no
+  // demorar la página. Nunca lanza; si falla, la ficha del admin lo muestra con Reenviar.
+  if (result.status === "confirmed") {
+    after(() => sendConfirmationEmail(result.booking_id).then(() => undefined));
+  }
   return { errors: {}, bookingId: result.booking_id };
 }

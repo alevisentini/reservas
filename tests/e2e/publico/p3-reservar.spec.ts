@@ -170,21 +170,39 @@ test.describe("P3 · reserva completa", () => {
     expect(b.total_amount).toBe(4500);
   });
 
-  test("reserva sin cargo: no se paga y lo aprueba el Chimi", async ({ page }) => {
+  test("reserva sin cargo: no se paga y queda confirmada al enviarla", async ({ page }) => {
     const o = await outing({ fares: [{ name: "Entrada libre", price: 0 }] });
     await openForm(page, o.outingId);
     await fillPerson(page, 0, adult());
     await fillContact(page, { name: contactName() });
     await expect(page.getByText("Sin cargo")).toBeVisible();
-    await expect(
-      page.getByText("Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."),
-    ).toBeVisible();
+    await expect(page.getByText("Esta reserva no se paga. Tu lugar queda confirmado al enviarla.")).toBeVisible();
     await acceptPrivacy(page);
     await submit(page);
 
-    const b = await bookingById(await expectBookingCreated(page));
+    const b = await bookingById(await expectBookingCreated(page, "Tu reserva"));
     expect(b.total_amount).toBe(0);
-    expect(b.status).toBe("pending");
+    expect(b.status).toBe("confirmed");
+  });
+
+  test("un DNI que ya tiene una reserva activa en la salida no puede reservar de nuevo", async ({ page }) => {
+    const o = await outing();
+    const ana = adult();
+    await openForm(page, o.outingId);
+    await fillPerson(page, 0, ana);
+    await fillContact(page, { name: contactName() });
+    await acceptPrivacy(page);
+    await submit(page);
+    await expectBookingCreated(page);
+
+    await openForm(page, o.outingId);
+    await fillPerson(page, 0, ana);
+    await fillContact(page, { name: contactName() });
+    await acceptPrivacy(page);
+    await submit(page);
+    await expect(
+      page.getByText(`El DNI ${ana.dni.replace(/\D/g, "")} ya tiene una reserva para esta salida.`).filter({ visible: true }),
+    ).toBeVisible();
   });
 
   test("las pendientes no ocupan lugar: se puede reservar aunque haya pendientes por todo el cupo", async ({ page }) => {

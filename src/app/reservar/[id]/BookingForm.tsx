@@ -32,12 +32,15 @@ export function BookingForm({
   outingDate,
   maxParticipants,
   cancellationPolicy,
+  manualFreeApproval,
 }: {
   outingId: string;
   fares: BookingFare[];
   outingDate: string;
   maxParticipants: number;
   cancellationPolicy: string;
+  /** Las reservas sin cargo esperan la aprobación del Chimi (si no, se confirman al enviarlas). */
+  manualFreeApproval: boolean;
 }) {
   const [state, formAction, pending] = useActionState<BookingState, FormData>(
     createBooking.bind(null, outingId),
@@ -479,7 +482,9 @@ export function BookingForm({
         </div>
         <p className="rounded-xl bg-[#E2EEFA] px-4 py-3 text-[15px] text-azul">
           {total === 0
-            ? "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."
+            ? manualFreeApproval
+              ? "Esta reserva no se paga. Tu lugar queda confirmado cuando el Chimi apruebe tu inscripción."
+              : "Esta reserva no se paga. Tu lugar queda confirmado al enviarla."
             : "Después de enviar la reserva pagás con Mercado Pago. Tu lugar queda confirmado cuando se acredite tu pago."}
         </p>
 

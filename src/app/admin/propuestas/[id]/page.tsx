@@ -38,6 +38,7 @@ export default function EditProposalPage({
 type Row = ProposalInput & {
   id: string;
   cover_photo_path: string | null;
+  manual_free_approval: boolean;
   outings: { id: string; starts_at: string; status: OutingStatus; capacity: number }[];
   proposal_photos: { id: string; path: string; position: number; created_at: string }[];
 };
@@ -59,7 +60,7 @@ async function ProposalEditor({
   const { data, error } = await supabase
     .from("proposals")
     .select(
-      `id, ${PROPOSAL_FIELDS.join(", ")}, cover_photo_path, outings(id, starts_at, status, capacity), proposal_photos(id, path, position, created_at)`,
+      `id, ${PROPOSAL_FIELDS.join(", ")}, manual_free_approval, cover_photo_path, outings(id, starts_at, status, capacity), proposal_photos(id, path, position, created_at)`,
     )
     .eq("id", id)
     .maybeSingle();
@@ -135,7 +136,7 @@ async function ProposalEditor({
       </section>
 
       <h2 className="mb-2 font-titulo text-lg text-azul">Textos</h2>
-      <ProposalForm id={row.id} initial={initial} />
+      <ProposalForm id={row.id} initial={initial} initialManualFreeApproval={row.manual_free_approval} />
 
       <section className="mt-8 border-t-2 border-linea pt-5">
         <h2 className="mb-2 font-titulo text-lg text-azul">Borrar</h2>
