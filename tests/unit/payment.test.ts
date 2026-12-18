@@ -162,6 +162,7 @@ describe("startPayment", () => {
       id: "o1",
       startsAt: "2027-03-21T00:00:00.000Z", // sáb 20/3 21:00 en Argentina
       cancelled: false,
+      cancellationReason: "",
       proposalId: "p1",
       title: "Una noche en el cementerio",
       meetingPoint: "",

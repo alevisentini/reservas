@@ -22,9 +22,9 @@ App web mobile-first para que "El Chimi Santafesino" publique guiadas y salidas 
 
 **Propuesta:** título, descripción corta y larga, fotos (una de portada y galería), punto de encuentro, qué incluye, observaciones, política de cancelación.
 
-**Salida:** propuesta, fecha y hora, cupo total, estado (borrador, publicada, cerrada, cancelada), tarifas.
+**Salida:** propuesta, fecha y hora, cupo total, estado (borrador, publicada, cerrada, cancelada), tarifas, motivo de la cancelación (opcional, solo si está cancelada).
 
-**Reserva:** salida, nombre y apellido del contacto, teléfono/WhatsApp, email (opcional), estado, pagos de Mercado Pago (número de pago, estado, monto), monto total, fecha de creación, notas internas del admin, copia de la política de cancelación vigente al reservar.
+**Reserva:** salida, nombre y apellido del contacto, teléfono/WhatsApp, email (obligatorio desde el 18/12; las reservas anteriores pueden no tenerlo), estado, pagos de Mercado Pago (número de pago, estado, monto), monto total, fecha de creación, notas internas del admin, copia de la política de cancelación vigente al reservar.
 
 **Participante:** reserva, nombre y apellido, DNI, tarifa elegida, fecha de nacimiento o marca "es menor de 18", aclaraciones (restricciones alimentarias, movilidad, etc.).
 
@@ -90,8 +90,8 @@ Decidido al arrancar la fase 4 (reemplaza la transferencia con comprobante y la 
 
 Decidido el 15/12, después de la fase 5.
 
-- **Cuándo:** un solo mail, cuando la reserva queda confirmada (pago aprobado o aprobación del admin). No hay mails al reservar, al rechazar ni al cancelar.
-- **A quién:** solo si la persona dejó su email. El email sigue opcional; el formulario avisa: "Si querés recibir la confirmación por mail, escribilo acá."
+- **Cuándo:** un solo mail, cuando la reserva queda confirmada (pago aprobado o aprobación del admin). No hay mails al reservar, al rechazar ni al cancelar una reserva suelta. Si se cancela la salida, va el aviso de la sección 6 quater.
+- **A quién:** a quien reservó. Desde el 18/12 el email es **obligatorio** en el formulario (se valida en el servidor y en la base); el formulario avisa: "Te mandamos la confirmación de la reserva y, si se cancela la salida, el aviso." Las reservas anteriores sin email no reciben mails.
 - **Qué lleva:** salida, fecha y hora de Argentina, punto de encuentro, cantidad de personas, total, código de reserva, el botón "Ver mi reserva" y el WhatsApp del Chimi. Nunca DNI, teléfonos, fechas de nacimiento ni aclaraciones.
 - **"Ver mi reserva":** abre la reserva desde cualquier navegador, con un código secreto propio del mail (la base guarda solo su hash). Si el admin reenvía el mail, el link del mail anterior deja de andar.
 - **Una sola vez:** aunque la confirmación llegue por el aviso y por la vuelta de Mercado Pago a la vez, se manda un mail. Si falla, la reserva queda confirmada igual y la ficha del admin lo muestra, con un botón para reenviarlo.
@@ -108,11 +108,22 @@ Decidido el 15/12.
 - **Copia en cada reserva:** al reservar, la base guarda en la reserva la política vigente. Si el Chimi la cambia después, las reservas hechas siguen con la que aceptaron. La copia no se edita. Las reservas anteriores a esta decisión no tienen copia y no muestran política.
 - **Cómo se cancela:** la persona le escribe al Chimi por WhatsApp; el admin cancela la reserva y devuelve el dinero desde Mercado Pago (sección 6). La app no calcula devoluciones.
 
+## 6 quater. Aviso de cancelación de una salida
+
+Decidido el 18/12.
+
+- **Cuándo:** cuando el admin cancela una salida que todavía no empezó. Al cancelar, puede escribir un motivo opcional (por ejemplo, "por lluvia"), de hasta 300 caracteres, que va en el mail y en la página de la reserva. Una salida que ya pasó se puede cancelar, pero no manda avisos.
+- **A quién:** a las reservas pendientes y confirmadas de esa salida que tienen email (las pendientes también: ya no van a poder pagar y les sirve saberlo). Las rechazadas y las canceladas no reciben nada. Un mail por reserva, una sola vez.
+- **Qué lleva:** la salida, la fecha que tenía, el motivo, cantidad de personas, código de reserva, qué pasa con la plata ("Como ya pagaste, el Chimi te devuelve el dinero por Mercado Pago" si tiene un pago aprobado; si no, "No tenés que pagar nada"), el botón "Ver mi reserva" (con un código secreto propio, como el de la sección 6 bis) y el WhatsApp del Chimi. Nunca DNI, teléfonos, fechas de nacimiento ni aclaraciones.
+- **Cómo se ve en el panel:** al cancelar, el panel dice a cuántas reservas se les va a avisar y, después, cuántos mails salieron. La ficha de cada reserva muestra si el aviso salió, con un botón para reenviarlo.
+- **Las reservas no se cancelan solas:** el admin las sigue cancelando y devolviendo el dinero desde Mercado Pago, como antes (sección 9 bis).
+- **Gmail:** el aviso sale de la misma cuenta que la confirmación, que tiene un límite de mails por día. Para el tamaño de las salidas del Chimi no es un problema.
+
 ## 7. Privacidad y datos personales
 
 - DNI, restricciones alimentarias y datos de pago son datos sensibles: solo los ve el admin.
 - Nunca se muestran en páginas públicas ni en listados accesibles sin login.
-- Aviso de privacidad y finalidad en el formulario (Ley 25.326). Revisado con el Chimi el 15/12: además de la finalidad, dice que los datos se guardan para llevar el registro de las salidas, que el mail de confirmación sale de la cuenta de Gmail del Chimi y que los datos quedan en los servicios que usa la app para funcionar (base de datos y alojamiento), sin compartirse con terceros para otra cosa.
+- Aviso de privacidad y finalidad en el formulario (Ley 25.326). Revisado con el Chimi el 15/12: además de la finalidad, dice que los datos se guardan para llevar el registro de las salidas, que el mail de confirmación sale de la cuenta de Gmail del Chimi (desde el 18/12: la confirmación y, si se cancela la salida, el aviso) y que los datos quedan en los servicios que usa la app para funcionar (base de datos y alojamiento), sin compartirse con terceros para otra cosa.
 - **Conservación (decidido el 15/12):** se guarda todo, siempre, para llevar el registro de las salidas. No hay borrado automático ni botón para borrar.
 - **Pedidos de borrado:** la persona los hace por WhatsApp. El Chimi borra los datos a mano desde Supabase, con ayuda del desarrollo.
 
@@ -132,7 +143,7 @@ Devoluciones desde la app, cuentas de usuario, lista de espera, avisos automáti
 
 - **Cupo menor que los confirmados:** no se puede bajar el cupo de una salida por debajo de los participantes ya confirmados. Se bloquea con un aviso.
 - **Tarifas con reservas:** una tarifa que ya eligió algún participante no se puede borrar. Su precio sí se puede cambiar, con un aviso de que no recalcula el monto de las reservas existentes.
-- **Cancelar una salida con reservas:** solo cambia el estado de la salida y la saca de la cartelera. Cada reserva la gestiona el admin a mano (fase 4). Las devoluciones se hacen fuera de la app.
+- **Cancelar una salida con reservas:** cambia el estado de la salida y la saca de la cartelera. Cada reserva la gestiona el admin a mano (fase 4). Las devoluciones se hacen fuera de la app. Desde el 18/12 también se avisa por mail a quienes reservaron (sección 6 quater).
 - **Borrar:** solo se pueden borrar propuestas y salidas en borrador y sin reservas. El resto se cancela.
 - **Cancelada es final:** una salida cancelada no se reactiva. Para reprogramarla, se duplica.
 - **Salidas pasadas:** no se pueden publicar ni reabrir; solo cancelar.

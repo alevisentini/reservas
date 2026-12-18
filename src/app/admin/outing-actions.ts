@@ -2,9 +2,11 @@
 
 import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { cancelOutcomeMessage, parseCancellationReason } from "@/lib/cancellation-email";
+import { notifyOutingCancelled } from "@/lib/cancellation-email-server";
 import { canTransition, isOutingStatus, type OutingStatus } from "@/lib/outings";
 
-export type StatusFormState = { error: string | null };
+export type StatusFormState = { error: string | null; done?: string | null };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,6 +25,9 @@ export async function changeOutingStatus(
   if (typeof outingId !== "string" || !UUID_RE.test(outingId) || !isOutingStatus(to)) {
     return { error: "Pedido inválido. Recargá la página y probá de nuevo." };
   }
+  // Motivo opcional al cancelar: va en el aviso por mail y en la página de la reserva.
+  const reason = parseCancellationReason(to === "cancelled" ? formData.get("reason") : null);
+  if (!reason.ok) return { error: reason.error };
 
   const { data: outing, error: readError } = await supabase
     .from("outings")
@@ -43,7 +48,7 @@ export async function changeOutingStatus(
 
   const { data: updated, error } = await supabase
     .from("outings")
-    .update({ status: to })
+    .update(to === "cancelled" ? { status: to, cancellation_reason: reason.reason } : { status: to })
     .eq("id", outingId)
     .eq("status", outing.status)
     .select("id");
@@ -53,6 +58,15 @@ export async function changeOutingStatus(
   }
   if (!updated?.length) {
     return { error: "La salida cambió mientras tanto. Recargá la página y revisala." };
+  }
+
+  if (to === "cancelled") {
+    // Aviso por mail a las reservas activas con email (ESPECIFICACION 6 quater), si no empezó.
+    const notice = isPast
+      ? cancelOutcomeMessage(null, true)
+      : cancelOutcomeMessage(await notifyOutingCancelled(supabase, outingId), false);
+    refresh();
+    return notice.ok ? { error: null, done: notice.text } : { error: notice.text, done: null };
   }
 
   refresh();

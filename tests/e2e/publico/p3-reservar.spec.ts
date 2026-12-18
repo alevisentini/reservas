@@ -261,6 +261,10 @@ test.describe("P3 · validaciones", () => {
     await expect(block.getByText("Escribí la fecha de nacimiento como dd/mm/aaaa.")).toBeVisible();
     await expect(contactSection(page).getByText("Escribí tu nombre y apellido.")).toBeVisible();
     await expect(contactSection(page).getByText(/Escribí un teléfono con código de área/)).toBeVisible();
+    // El email es obligatorio desde el 18/12.
+    await expect(
+      contactSection(page).getByText("Escribí tu email: por ahí te mandamos la confirmación."),
+    ).toBeVisible();
     await expect(page.getByText("Para reservar tenés que aceptar el uso de los datos.")).toBeVisible();
 
     await expect(block.getByLabel("Nombre y apellido")).toBeFocused();
@@ -324,7 +328,7 @@ test.describe("P3 · validaciones", () => {
     await expect(block.getByText("El DNI tiene que tener 7 u 8 números.")).toBeVisible();
     await expect(block.getByText("Escribí la fecha de nacimiento como dd/mm/aaaa.")).toBeVisible();
     await expect(contactSection(page).getByText(/Escribí un teléfono con código de área/)).toBeVisible();
-    await expect(contactSection(page).getByText("Revisá el email (o dejalo vacío).")).toBeVisible();
+    await expect(contactSection(page).getByText("Revisá el email.", { exact: true })).toBeVisible();
     expect(await bookingsCount(o.outingId)).toBe(0);
   });
 
@@ -547,7 +551,9 @@ test.describe("P3 · entrada y salida del formulario", () => {
     await expect(notice).toBeVisible();
     // Retención, mail y servicios externos (decisiones del 15/12/2026).
     await expect(page.getByText(/salvo que nos pidas borrarlos/)).toBeVisible();
-    await expect(page.getByText(/desde la cuenta de Gmail del Chimi/)).toBeVisible();
+    await expect(
+      page.getByText(/la confirmación y, si se cancela la salida, el\s+aviso\) te llegan desde la cuenta de Gmail del Chimi/),
+    ).toBeVisible();
     await expect(page.getByText(/la base de datos y el alojamiento de la página/)).toBeVisible();
   });
 

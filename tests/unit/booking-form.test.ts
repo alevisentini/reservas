@@ -33,7 +33,7 @@ const person = (extra: Partial<ParticipantDraft> = {}): ParticipantDraft => ({
 const draft = (extra: Partial<BookingDraft> = {}): BookingDraft => ({
   contactName: "Ana Pérez",
   contactPhone: "342 512-3456",
-  contactEmail: "",
+  contactEmail: "ana@example.com",
   participants: [person()],
   guardian: { kind: "none" },
   consent: true,
@@ -55,7 +55,7 @@ describe("normalizaciones", () => {
     expect(normalizePhone("llamame al 342 5123456")).toBeNull();
   });
 
-  it("email opcional, en minúsculas", () => {
+  it("email en minúsculas; vacío es null (el formulario lo pide igual)", () => {
     expect(normalizeEmail("  Ana@Example.COM ")).toBe("ana@example.com");
     expect(normalizeEmail("")).toBeNull();
     expect(normalizeEmail("ana@")).toBe("invalid");
@@ -231,6 +231,22 @@ describe("parseBooking", () => {
     it("minorIndexes marca solo a los menores con fecha válida", () => {
       expect(minorIndexes([person(), kid, person({ birthDate: "" })], ctx.outingDate)).toEqual([1]);
     });
+  });
+});
+
+describe("parseBooking: email obligatorio", () => {
+  it("sin email no se puede reservar", () => {
+    const r = parseBooking(draft({ contactEmail: "   " }), ctx);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.contactEmail).toBe("Escribí tu email: por ahí te mandamos la confirmación.");
+  });
+
+  it("un email mal escrito se marca", () => {
+    const r = parseBooking(draft({ contactEmail: "ana@example" }), ctx);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.contactEmail).toBe("Revisá el email.");
   });
 });
 

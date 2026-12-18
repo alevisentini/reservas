@@ -112,7 +112,9 @@ async function Summary({ params }: { params: PageProps<"/reserva/[id]">["params"
       ) : null}
 
       {s.outing.cancelled && s.status !== "cancelled" ? (
-        <p className="rounded-xl bg-[#FBE0DC] px-4 py-3 text-[15px] text-rojo-osc">Esta salida se canceló.</p>
+        <p className="rounded-xl bg-[#FBE0DC] px-4 py-3 text-[15px] text-rojo-osc">
+          Esta salida se canceló{s.outing.cancellationReason ? `: ${s.outing.cancellationReason}` : "."}
+        </p>
       ) : null}
 
       <section

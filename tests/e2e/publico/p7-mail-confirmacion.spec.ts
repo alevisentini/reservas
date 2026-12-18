@@ -82,7 +82,7 @@ test("P7 · al aprobar llega el mail, el link abre la reserva en otro navegador 
   await fresh.ctx.close();
 });
 
-test("P7 · sin email no hay mail; un link con un código inventado no abre nada", async ({ page, browser }) => {
+test("P7 · una reserva anterior al email obligatorio, sin email, no recibe mail; un link con un código inventado no abre nada", async ({ page, browser }) => {
   const proposalId = await seedProposal(uniqueTitle("SinMail"));
   const { outingId, fareIds } = await seedPublicOuting(proposalId, {
     date: futureDate(27),
@@ -103,9 +103,11 @@ test("P7 · sin email no hay mail; un link con un código inventado no abre nada
   await fake.ctx.close();
 });
 
-test("P7 · el formulario avisa que el email hace falta para recibir la confirmación", async ({ page }) => {
+test("P7 · el formulario pide el email y avisa para qué es", async ({ page }) => {
   const proposalId = await seedProposal(uniqueTitle("Aviso"));
   const { outingId } = await seedPublicOuting(proposalId, { date: futureDate(27) });
   await open(page, `/reservar/${outingId}`);
-  await expect(page.getByText("Si querés recibir la confirmación por mail, escribilo acá.")).toBeVisible();
+  await expect(
+    page.getByText("Te mandamos la confirmación de la reserva y, si se cancela la salida, el aviso."),
+  ).toBeVisible();
 });

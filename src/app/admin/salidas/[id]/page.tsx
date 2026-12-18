@@ -45,6 +45,7 @@ type Row = {
   starts_at: string;
   capacity: number;
   status: OutingStatus;
+  cancellation_reason: string | null;
   proposal: { title: string } | null;
   bookings: { count: number }[];
 };
@@ -55,10 +56,12 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
   const notFound = <NotFoundNote what="la salida" backHref="/admin" backLabel="Ir a salidas" />;
   if (!UUID_RE.test(id)) return notFound;
 
-  const [outingRes, confirmedRes, fares] = await Promise.all([
+  const [outingRes, confirmedRes, notifyRes, fares] = await Promise.all([
     supabase
       .from("outings")
-      .select("id, proposal_id, starts_at, capacity, status, proposal:proposals(title), bookings(count)")
+      .select(
+        "id, proposal_id, starts_at, capacity, status, cancellation_reason, proposal:proposals(title), bookings(count)",
+      )
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -66,10 +69,17 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
       .select("participants(count)")
       .eq("outing_id", id)
       .eq("status", "confirmed"),
+    // Reservas que reciben el aviso por mail si se cancela la salida.
+    supabase
+      .from("bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("outing_id", id)
+      .in("status", ["pending", "confirmed"])
+      .not("contact_email", "is", null),
     loadFareRows(supabase, id),
   ]);
   // Sin tarifas leídas no se muestra el formulario: guardarlo con la lista vacía las borraría.
-  if (outingRes.error || confirmedRes.error || !fares) {
+  if (outingRes.error || confirmedRes.error || notifyRes.error || !fares) {
     return (
       <p role="alert" className="rounded-xl bg-[#FBE0DC] px-4 py-3 text-[15px]">
         No pudimos cargar la salida. Recargá la página.
@@ -129,6 +139,8 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
           actions={statusActions(o.status, isPast, fares.length > 0)}
           label={`${title} (${date})`}
           confirmed={confirmed}
+          notify={notifyRes.count ?? 0}
+          started={isPast}
         />
       </section>
 
@@ -139,6 +151,9 @@ async function OutingEditor({ params }: { params: PageProps<"/admin/salidas/[id]
               ? "Está cancelada: no se edita. Para reprogramarla, duplicala a otra fecha."
               : "Ya pasó: no se edita. Para repetirla, duplicala a otra fecha."}
           </p>
+          {o.status === "cancelled" && o.cancellation_reason ? (
+            <p className="text-[15px] text-tinta">Motivo de la cancelación: {o.cancellation_reason}</p>
+          ) : null}
           <p className="text-[15px] text-tinta">Cupo: {o.capacity}</p>
           {fares.length ? (
             <ul className="grid gap-1 text-[15px] text-tinta">

@@ -12,6 +12,8 @@ export type AdminOuting = {
   coverUrl: string | null;
   fareCount: number;
   confirmed: number;
+  /** Reservas pendientes y confirmadas con email: reciben el aviso si se cancela (solo futuras). */
+  notify: number;
   isPast: boolean;
 };
 
@@ -51,7 +53,27 @@ export async function loadAdminOutings(
   );
 
   const now = Date.now();
-  const outings = (outingsRes.data as unknown as OutingRow[]).map<AdminOuting>((o) => {
+  const rows = outingsRes.data as unknown as OutingRow[];
+
+  // A quiénes se avisaría si se cancela: solo salidas futuras y sin cancelar (pocas).
+  const cancellable = rows
+    .filter((o) => o.status !== "cancelled" && new Date(o.starts_at).getTime() >= now)
+    .map((o) => o.id);
+  const notifyByOuting = new Map<string, number>();
+  if (cancellable.length > 0) {
+    const { data, error } = await supabase
+      .from("bookings")
+      .select("outing_id")
+      .in("outing_id", cancellable)
+      .in("status", ["pending", "confirmed"])
+      .not("contact_email", "is", null);
+    if (error) return null;
+    for (const b of data as { outing_id: string }[]) {
+      notifyByOuting.set(b.outing_id, (notifyByOuting.get(b.outing_id) ?? 0) + 1);
+    }
+  }
+
+  const outings = rows.map<AdminOuting>((o) => {
     const cover = o.proposal?.cover_photo_path ?? null;
     return {
       id: o.id,
@@ -63,6 +85,7 @@ export async function loadAdminOutings(
       coverUrl: cover ? supabase.storage.from("photos").getPublicUrl(cover).data.publicUrl : null,
       fareCount: o.fares[0]?.count ?? 0,
       confirmed: confirmedByOuting.get(o.id) ?? 0,
+      notify: notifyByOuting.get(o.id) ?? 0,
       isPast: new Date(o.starts_at).getTime() < now,
     };
   });

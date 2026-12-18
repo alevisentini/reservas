@@ -424,7 +424,7 @@ export function BookingForm({
           <Field
             id="contact-phone"
             label="WhatsApp"
-            hint="Con código de área. Por acá te confirmamos la reserva."
+            hint="Con código de área. Por acá te escribe el Chimi si hace falta."
             error={errorOf("contactPhone")}
           >
             {(props) => (
@@ -443,8 +443,8 @@ export function BookingForm({
           </Field>
           <Field
             id="contact-email"
-            label="Email (opcional)"
-            hint="Si querés recibir la confirmación por mail, escribilo acá."
+            label="Email"
+            hint="Te mandamos la confirmación de la reserva y, si se cancela la salida, el aviso."
             error={errorOf("contactEmail")}
           >
             {(props) => (
@@ -630,8 +630,8 @@ function PrivacyNotice() {
         </p>
         <p>
           Guardamos los datos de tus reservas para llevar el registro de las salidas, salvo que nos
-          pidas borrarlos. Si dejás tu email, te mandamos la confirmación desde la cuenta de Gmail del
-          Chimi.
+          pidas borrarlos. Los mails de la reserva (la confirmación y, si se cancela la salida, el
+          aviso) te llegan desde la cuenta de Gmail del Chimi.
         </p>
         <p>
           El pago lo hacés en Mercado Pago, que trata tus datos de pago según sus propias políticas. A
